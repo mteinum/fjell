@@ -20,6 +20,7 @@ const W = opt('width', SIZE), H = opt('height', SIZE), SPEED = opt('speed', 1), 
 const DIST = opt('dist', null), LEAD = opt('lead', 0.6), CRF = opt('crf', 17), SHIFT = opt('shift', 0);   // --shift: flytt modellen ned i bildet
 const str = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : def; };
 const webDir = path.resolve(str('web', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site')));
+const RIDE = opt('ride', 0);   // --ride: sekunder fra cockpiten i seilflyet til slutt, etter --hold
 const PAGE = str('page', 'stetind/'), STILL = str('still', null), AT = opt('at', 0);   // --at: sekunder etter at fjellet er ferdig
 const out = path.resolve(args[0] ?? 'fjell.mp4');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -79,7 +80,7 @@ try {
     await writeFile(path.resolve(STILL), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
     console.log(`skrev ${path.resolve(STILL)}`);
   } else {
-  const build = length / SPEED, frames = Math.round((LEAD + build + HOLD) * FPS);
+  const build = length / SPEED, frames = Math.round((LEAD + build + HOLD + RIDE) * FPS);
 
   ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out],
@@ -88,7 +89,7 @@ try {
 
   for (let f = 0; f < frames; f++) {
     const time = f / FPS;
-    const url = await evaluate(`window.fjellOpptak.bilde(${(time - LEAD) * SPEED}, ${time * ORBIT}, ${DIST ?? 1.25}, ${Math.max(0, time - LEAD - build)}, ${SHIFT})`);
+    const url = await evaluate(`window.fjellOpptak.bilde(${(time - LEAD) * SPEED}, ${time * ORBIT}, ${DIST ?? 1.25}, ${Math.max(0, time - LEAD - build)}, ${SHIFT}, ${RIDE > 0 && time >= LEAD + build + HOLD})`);
     const jpg = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
     if (!ffmpeg.stdin.write(jpg)) await new Promise(r => ffmpeg.stdin.once('drain', r));
     if (f % 60 === 0) process.stdout.write(`\r${f}/${frames} bilder`);

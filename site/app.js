@@ -94,7 +94,14 @@ void main() {
   // på finere, prosedyrisk struktur i farge og overflate, sterkest nær kameraet.
   float near = uHaze * (1.0 - smoothstep(0.4, 3.2, length(uEye - vWorld)));
   float d1 = 0.5, d2 = 0.5;
-  if (near > 0.01) { d1 = fbm(w * 170.0); d2 = noise(w * 760.0 + 5.0); }
+  vec2 dg = vec2(0.0);
+  if (uHaze > 0.5) {      // styrt av en uniform, så de deriverte under er gyldige
+    d1 = fbm(w * 170.0); d2 = noise(w * 760.0 + 5.0);
+    // Helningen i støyen regnes fra nabopikslene i stedet for to ekstra støyoppslag per piksel
+    mat2 J = mat2(dFdx(w), dFdy(w));
+    if (abs(determinant(J)) > 1e-14) dg = transpose(inverse(J)) * vec2(dFdx(d1), dFdy(d1)) * 0.0015;
+    dg = clamp(dg, vec2(-0.25), vec2(0.25));
+  }
   float n1 = fbm(w * 1.3), n2 = fbm(w * 6.0 + 9.0), n3 = fbm(w * 28.0 + 3.0);
   float streak = fbm(vec2(w.x * 30.0 + w.y * 6.0, h * 0.02));
 
@@ -141,8 +148,7 @@ void main() {
 
   if (near > 0.01) {
     float land = near * (1.0 - water);
-    float gx = fbm((w + vec2(0.0015, 0.0)) * 170.0) - d1, gz = fbm((w + vec2(0.0, 0.0015)) * 170.0) - d1;
-    n = normalize(n + vec3(-gx, 0.0, -gz) * 2.4 * land);
+    n = normalize(n + vec3(-dg.x, 0.0, -dg.y) * 2.4 * land);
     col *= 1.0 + land * ((d1 - 0.5) * 0.60 + (d2 - 0.5) * 0.40);
   }
 
@@ -269,7 +275,7 @@ const SUN = [Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cam = { az: FJELL.camAz, el: 0.60, dist: 1, drift: 0 };    // az 0 = sett fra sør, pi = fra nord
-let capturing = false, captureShift = 0;   // captureShift: flytt bildet ned (andel av halv høyde) for å gi plass til tekst
+let capturing = false, captureRide = false, captureShift = 0;   // captureShift: flytt bildet ned (andel av halv høyde) for å gi plass til tekst
 let t = reduced ? T_END : 0, playing = !reduced, last = 0, ready = false, dragging = false;
 
 const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -290,7 +296,7 @@ function draw() {
   if (canvas.width !== wpx || canvas.height !== hpx) { canvas.width = wpx; canvas.height = hpx; }
   gl.viewport(0, 0, wpx, hpx);
   const gs = gliderState();
-  const inside = riding && gs && !capturing;                  // kameraet sitter i seilflyet
+  const inside = (capturing ? captureRide : riding) && gs;                  // kameraet sitter i seilflyet
   if (riding && !gs) setRiding(false);                         // flyet er borte (tidslinja er flyttet tilbake)
   gl.clearColor(...(inside ? SKY : [0.027, 0.035, 0.043]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
@@ -443,6 +449,13 @@ function groundAt(x, z) {
   const i = Math.min(glider.gw - 1, Math.floor(u * glider.gw)), j = Math.min(glider.gh - 1, Math.floor(v * glider.gh));
   return glider.heights[j * glider.gw + i];
 }
+function groundSmooth(x, z) {       // som groundAt, men bilineært mellom rutene, så skyggen ikke hopper fra rute til rute
+  const u = x / FJELL.extent[0] + 0.5, v = z / FJELL.extent[1] + 0.5;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
+  const fx = Math.max(0, Math.min(glider.gw - 1.001, u * glider.gw - 0.5)), fy = Math.max(0, Math.min(glider.gh - 1.001, v * glider.gh - 0.5));
+  const i = Math.floor(fx), j = Math.floor(fy), kx = fx - i, ky = fy - j, H = glider.heights, o = j * glider.gw + i;
+  return (H[o] * (1 - kx) + H[o + 1] * kx) * (1 - ky) + (H[o + glider.gw] * (1 - kx) + H[o + glider.gw + 1] * kx) * ky;
+}
 function initGlider(img) {
   if (!glider.ok) return;
   const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
@@ -467,11 +480,16 @@ function initGlider(img) {
   let alt = raw.map((_, n) => { let m = 0; for (let k = -14; k <= 14; k++) m = Math.max(m, raw[(n + k + G_N) % G_N]); return m + 220; });
   for (let pass = 0; pass < 3; pass++)
     alt = alt.map((_, n) => { let s = 0; for (let k = -22; k <= 22; k++) s += alt[(n + k + G_N) % G_N]; return s / 45; });
-  glider.path = { xs, zs, alt: alt.map((a, n) => Math.max(a, raw[n] + 60) / 1000) };
+  glider.path = { xs, zs, rx, rz, alt: alt.map((a, n) => Math.max(a, raw[n] + 60) / 1000) };
 }
 function gliderPoint(a) {                              // posisjon i km ved vinkel a (0..1 rundt banen)
-  const f = ((a % 1) + 1) % 1 * G_N, n = Math.floor(f), k = f - n, m = (n + 1) % G_N, p = glider.path;
-  return [p.xs[n] + (p.xs[m] - p.xs[n]) * k, p.alt[n] + (p.alt[m] - p.alt[n]) * k, p.zs[n] + (p.zs[m] - p.zs[n]) * k];
+  // Sløyfa regnes ut direkte, og høyden glattes med en kubisk kurve gjennom punktene. Rette biter mellom
+  // punktene ga små knekk i retningen 720 ganger per runde, og det merkes som hakking fra cockpit.
+  const p = glider.path, ang = a * Math.PI * 2;
+  const f = ((a % 1) + 1) % 1 * G_N, n = Math.floor(f), k = f - n, at = i => p.alt[((n + i) % G_N + G_N) % G_N];
+  const a0 = at(-1), a1 = at(0), a2 = at(1), a3 = at(2);
+  const alt = a1 + 0.5 * k * (a2 - a0 + k * (2 * a0 - 5 * a1 + 4 * a2 - a3 + k * (3 * (a1 - a2) + a3 - a0)));
+  return [p.rx * (Math.cos(ang) + 0.16 * Math.cos(2 * ang + 1.0)), alt, p.rz * (Math.sin(ang) + 0.16 * Math.sin(3 * ang))];
 }
 // Regner ut hvor glideren er nå: modellmatrise og hvor skyggen treffer bakken. null når den ikke vises.
 function gliderState() {
@@ -490,10 +508,19 @@ function gliderState() {
   const model = [r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0] * s, -f[1] * s, -f[2] * s, 0, p[0], p[1], p[2], 1];
   // Skygge: gå fra glideren bort fra sola til vi treffer bakken
   let shadow = [0, 0, 0];
-  for (let d = 0; d < 9; d += 0.02) {
-    const x = p[0] - SUN[0] * d, y = p[1] - SUN[1] * d, z = p[2] - SUN[2] * d, g = groundAt(x, z);
-    if (g < 0) break;
-    if (y * 1000 <= g) { shadow = [x / FJELL.extent[0] + 0.5, z / FJELL.extent[1] + 0.5, ss(0, 1.4, glider.t)]; break; }
+  const under = d => {            // hvor langt siktlinja mot sola ligger under bakken (meter); null utenfor kartet
+    const g = groundSmooth(p[0] - SUN[0] * d, p[2] - SUN[2] * d);
+    return g < 0 ? null : g - (p[1] - SUN[1] * d) * 1000;
+  };
+  for (let d = 0.02; d < 9; d += 0.02) {
+    const b = under(d);
+    if (b === null) break;
+    if (b >= 0) {
+      let lo = d - 0.02, hi = d;      // finn treffpunktet nøyaktig, ellers flytter skyggen seg i 20-meters rykk
+      for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2, m = under(mid); if (m !== null && m >= 0) hi = mid; else lo = mid; }
+      shadow = [(p[0] - SUN[0] * hi) / FJELL.extent[0] + 0.5, (p[2] - SUN[2] * hi) / FJELL.extent[1] + 0.5, ss(0, 1.4, glider.t)];
+      break;
+    }
   }
   return { model, shadow, p, f, u, r };
 }
@@ -637,9 +664,9 @@ requestAnimationFrame(frame);
 window.fjellOpptak = {
   get klar() { return ready; },
   lengde: T_END,
-  bilde(tid, drift, dist = 1.25, flytid = null, ned = 0) {
+  bilde(tid, drift, dist = 1.25, flytid = null, ned = 0, inne = false) {      // inne: sett fra seilflyet
     capturing = true; cam.dist = dist; t = Math.min(T_END, Math.max(0, tid)); cam.drift = drift;
-    glider.t = flytid ?? Math.max(0, tid - T_END); captureShift = ned;
+    glider.t = flytid ?? Math.max(0, tid - T_END); captureShift = inne ? 0 : ned; captureRide = inne;
     draw(); return canvas.toDataURL('image/jpeg', 0.97);
   },
 };
