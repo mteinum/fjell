@@ -375,5 +375,69 @@
   },
   "dx": 1500,
   "dy": 0
+ },
+ {
+  "slug": "falketind",
+  "name": "Falketind",
+  "height": 2067,
+  "place": "Årdal, Vestland",
+  "lat": 61.3847,
+  "lon": 8.0967,
+  "extent": [
+   6,
+   4.5
+  ],
+  "camFrom": 150,
+  "sunAz": 235,
+  "sunEl": 24,
+  "treeline": 750,
+  "snowline": 1760,
+  "water": "Andrevatnet og Koldedalsvatnet",
+  "blurb": "Den kvasse pyramiden sør i Jotunheimen. Bestigningen i 1820 regnes som starten på norsk tindesport.",
+  "relief": "Toppen når 2067 meter, med breer på begge sider av eggen.",
+  "en": {
+   "blurb": "The sharp pyramid in southern Jotunheimen. Its first ascent in 1820 is regarded as the start of Norwegian mountaineering.",
+   "relief": "The summit reaches 2,067 metres, with glaciers on both sides of the ridge.",
+   "water": "the lakes Andrevatnet and Koldedalsvatnet"
+  },
+  "lakes": [
+   [
+    61.37696,
+    8.10405
+   ]
+  ]
+ },
+ {
+  "slug": "rondslottet",
+  "name": "Rondslottet",
+  "height": 2178,
+  "place": "Dovre og Folldal, Innlandet",
+  "lat": 61.9149,
+  "lon": 9.851,
+  "extent": [
+   10,
+   7.5
+  ],
+  "dx": -1200,
+  "dy": -1000,
+  "camFrom": 215,
+  "sunAz": 250,
+  "sunEl": 24,
+  "treeline": 1050,
+  "snowline": 1900,
+  "water": "Rondvatnet",
+  "blurb": "Den høyeste toppen i Rondane, landets første nasjonalpark. Runde, steinete tinder rundt det smale Rondvatnet.",
+  "relief": "Rondslottet når 2178 meter, tusen meter over Rondvatnet.",
+  "en": {
+   "blurb": "The highest peak in Rondane, Norway's first national park. Rounded, stony summits around the narrow lake Rondvatnet.",
+   "relief": "Rondslottet reaches 2,178 metres, a thousand metres above the lake Rondvatnet.",
+   "water": "Rondvatnet"
+  },
+  "lakes": [
+   [
+    61.8931,
+    9.7984
+   ]
+  ]
  }
 ]

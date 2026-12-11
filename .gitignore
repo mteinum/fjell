@@ -5,3 +5,4 @@ data/*.npy
 data/*.txt
 *.mp4
 sorvaer.jpg
+data/*.lakes.json

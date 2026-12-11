@@ -82,16 +82,16 @@ def steps(m):
         ". Everything is procedural, driven by elevation and slope."
     nb = [
         {"t": 0.0, "name": "Flatt kart", "text": f"Vi starter med en flat plate på {num(w)} × {num(h)} km."},
-        {"t": 1.6, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt."},
-        {"t": 4.2, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. " + m["relief"]},
+        {"t": 0.9, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt, med en høydekurve for hver 100 meter."},
+        {"t": 3.4, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. " + m["relief"]},
         {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."},
         {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."},
         {"t": 16.8, "name": "Snø og vann" if snow else "Vann", "text": last},
     ]
     en = [
         {"t": 0.0, "name": "Flat map", "text": f"We start with a flat slab, {w} × {h} km."},
-        {"t": 1.6, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low."},
-        {"t": 4.2, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. " + m["en"]["relief"]},
+        {"t": 0.9, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low, with a contour line every 100 metres."},
+        {"t": 3.4, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. " + m["en"]["relief"]},
         {"t": 8.8, "name": "Vegetation", "text": "The first colour layer follows elevation: forest and grass at the bottom, heather and bare ridges higher up."},
         {"t": 14.0, "name": "Rock and scree", "text": "Where it is steep enough, bare rock takes over. Pale scree and gravel gather in hollows and gullies."},
         {"t": 16.8, "name": "Snow and water" if snow else "Water", "text": last_en},
@@ -101,7 +101,7 @@ def steps(m):
 
 def mountain_page(m, prev, nxt):
     w, h = m["extent"]
-    cfg = {"extent": m["extent"], "peak": m["peak"], "sunAz": m["sunAz"], "sunEl": m["sunEl"],
+    cfg = {"extent": m["extent"], "peak": m["peak"], "low": m["low"], "sunAz": m["sunAz"], "sunEl": m["sunEl"],
            "treeline": m["treeline"], "snowline": m["snowline"],
            "camAz": round(math.radians(180 - m["camFrom"]) % (2 * math.pi), 3),
            "v": ver(f"site/{m['slug']}/terrain.png", f"site/{m['slug']}/mask.png"), "steps": steps(m)}
@@ -221,6 +221,8 @@ def main():
     os.makedirs(os.path.join(ROOT, "site"), exist_ok=True)
     peaks_file = os.path.join(ROOT, "data", "peaks.json")
     peaks = json.load(open(peaks_file)) if os.path.exists(peaks_file) else {}
+    lows_file = os.path.join(ROOT, "data", "lows.json")
+    lows = json.load(open(lows_file)) if os.path.exists(lows_file) else {}
 
     for m in ms:
         slug, out = m["slug"], f"site/{m['slug']}"
@@ -234,11 +236,22 @@ def main():
                                  "--width-m", str(w * 1000), "--height-m", str(h * 1000), "--res", str(res),
                                  "--dx", str(m.get("dx", 0)), "--dy", str(m.get("dy", 0))).strip().splitlines()[-1])
             print(f"[{slug}] baker …", flush=True)
+            lakes = []   # "lakes": [[lat, lon], ...] i fjell.json: innsjøer som ikke er flate i dataene
+            if m.get("lakes"):
+                sys.path.insert(0, os.path.join(ROOT, "tools"))
+                from fetch_terrain import latlon_to_utm33
+                cx, cy = latlon_to_utm33(m["lat"], m["lon"])
+                for la, lo in m["lakes"]:
+                    x, y = latlon_to_utm33(la, lo)
+                    lakes += ["--lake", f"{x - cx - m.get('dx', 0):.0f},{y - cy - m.get('dy', 0):.0f}"]
             o = run(PY, "tools/bake.py", "--name", slug, "--res", str(res), "--out", out,
-                    "--sun-az", str(m["sunAz"]), "--sun-el", str(m["sunEl"]))
+                    "--sun-az", str(m["sunAz"]), "--sun-el", str(m["sunEl"]), *lakes)
             peaks[slug] = int(re.search(r"PEAK=(\d+)", o).group(1))
+            lows[slug] = int(re.search(r"LOW=(\d+)", o).group(1))
+            json.dump(lows, open(lows_file, "w"), indent=1)
             json.dump(peaks, open(peaks_file, "w"), indent=1)
         m["peak"] = peaks.get(slug, m["height"])
+        m["low"] = lows.get(slug, 0)   # laveste punkt i utsnittet: bunnen av gråtoneskalaen i steg 2
 
     for f in ("app.js", "style.css"):
         shutil.copy(os.path.join(ROOT, "web", f), os.path.join(ROOT, "site", f))

@@ -4,7 +4,8 @@ utsnitt rundt et fjell og lagrer det som data/<navn>.npy (float32, meter).
 
 Bruk:  .venv/bin/python tools/fetch_terrain.py [--lat 68.1653 --lon 16.5939]
 """
-import argparse, io, math, os, sys, time, urllib.parse, urllib.request
+import argparse
+import io, math, os, sys, time, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image
 
@@ -90,21 +91,38 @@ def main():
     x0, y1 = cx - a.width_m / 2, cy + a.height_m / 2
     print(f"Senter UTM33: {cx}, {cy}  ->  {W}x{H} px à {a.res} m")
 
-    out = np.zeros((H, W), np.float32)
+    # Tjenesten leverer fra ferdige oversikter på 1, 2, 4, 8 m og velger nærmeste piksel. Ber vi om
+    # f.eks. 5 m, hopper den ujevnt i 4 m-rutenettet, og det gir striper i terrenget. Derfor hentes
+    # nærmeste finere oversikt, og så regner vi selv om til ønsket oppløsning med bilineær interpolasjon.
+    src = float(2 ** math.floor(math.log2(a.res))) if a.res >= 1 else a.res
+    SW, SH = math.ceil(a.width_m / src), math.ceil(a.height_m / src)
+    raw = np.zeros((SH, SW), np.float32)
     T = 1000
-    for ty in range(0, H, T):
-        for tx in range(0, W, T):
-            w, h = min(T, W - tx), min(T, H - ty)
-            bx0, by1 = x0 + tx * a.res, y1 - ty * a.res
+    for ty in range(0, SH, T):
+        for tx in range(0, SW, T):
+            w, h = min(T, SW - tx), min(T, SH - ty)
+            bx0, by1 = x0 + tx * src, y1 - ty * src
             print(f"  flis {tx},{ty} ({w}x{h})")
-            out[ty:ty + h, tx:tx + w] = get_tile(bx0, by1 - h * a.res, bx0 + w * a.res, by1, w, h)
+            raw[ty:ty + h, tx:tx + w] = get_tile(bx0, by1 - h * src, bx0 + w * src, by1, w, h)
+    nodata = np.isnan(raw).mean() * 100
+    if src == a.res:
+        out = raw
+    else:
+        print(f"  regner om fra {src:g} m til {a.res:g} m")
+        raw = np.nan_to_num(raw, nan=0.0)   # hav
+        fx = np.clip((np.arange(W) + 0.5) * a.res / src - 0.5, 0, SW - 1)
+        fy = np.clip((np.arange(H) + 0.5) * a.res / src - 0.5, 0, SH - 1)
+        ix, iy = np.minimum(fx.astype(int), SW - 2), np.minimum(fy.astype(int), SH - 2)
+        kx, ky = (fx - ix).astype(np.float32)[None, :], (fy - iy).astype(np.float32)[:, None]
+        r0, r1 = raw[iy], raw[iy + 1]
+        out = ((r0[:, ix] * (1 - kx) + r0[:, ix + 1] * kx) * (1 - ky) + (r1[:, ix] * (1 - kx) + r1[:, ix + 1] * kx) * ky).astype(np.float32)
 
     os.makedirs("data", exist_ok=True)
     np.save(f"data/{a.name}.npy", out)
     with open(f"data/{a.name}.txt", "w") as f:
         f.write(f"center_utm33={cx},{cy}\nres={a.res}\nsize={W}x{H}\n")
     iy, ix = np.unravel_index(np.nanargmax(out), out.shape)
-    print(f"uten data (hav): {np.isnan(out).mean() * 100:.1f} %")
+    print(f"uten data (hav): {nodata:.1f} %")
     print(f"min {np.nanmin(out):.1f} m, maks {out.max():.1f} m ved px ({ix},{iy}) "
           f"= {(ix - W / 2) * a.res:+.0f} m øst, {(H / 2 - iy) * a.res:+.0f} m nord for senter")
 

@@ -48,7 +48,7 @@ uniform vec2 uTexSize;
 uniform vec2 uExtent;
 uniform vec3 uSun;
 uniform vec3 uEye;
-uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uTree, uSnowLine;
+uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uLow, uTree, uSnowLine;
 uniform vec3 uShadow;         // seilflyets skygge: uv.x, uv.y, styrke
 
 vec2 tAt(ivec2 p) {
@@ -94,8 +94,13 @@ void main() {
 
   // Grå plate, og høydekartet lagt på som gråtone
   vec3 col = vec3(0.60, 0.585, 0.56);
-  float g = pow(clamp(h / uPeak, 0.0, 1.0), 0.8);
-  col = mix(col, vec3(0.10) + vec3(0.86, 0.85, 0.83) * g, uMap);
+  // Gråtonen strekkes fra laveste til høyeste punkt i utsnittet, ellers blir høyfjell helt hvitt.
+  // Høydekurver for hver 100 m gir kartet struktur før terrenget løftes.
+  float g = pow(clamp((h - uLow) / max(uPeak - uLow, 1.0), 0.0, 1.0), 0.9);
+  float hc = h / 100.0;
+  float line = 1.0 - smoothstep(0.0, 1.5 * fwidth(hc), abs(fract(hc + 0.5) - 0.5));
+  vec3 mapCol = (vec3(0.07) + vec3(0.88, 0.87, 0.85) * g) * (1.0 - 0.38 * line);
+  col = mix(col, mapCol, uMap);
 
   // Vegetasjon etter høyde: bjørkeskog, lynghei, snaufjell
   float e = h + (n1 - 0.5) * 220.0 + (n2 - 0.5) * 90.0;
@@ -196,7 +201,7 @@ try {
 } catch (err) { console.error(err); fail(EN ? 'Could not start the graphics on this device.' : 'Kunne ikke starte grafikken på denne enheten.'); return; }
 gl.useProgram(prog);
 const U = {};
-for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uTree','uSnowLine','uShadow'])
+for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow'])
   U[n] = gl.getUniformLocation(prog, n);
 
 // Rutenett: én vertex per 10 m, løftes i vertex-shaderen
@@ -284,8 +289,8 @@ function draw() {
   gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
   gl.uniformMatrix4fv(U.uViewProj, false, vp);
   gl.uniform3fv(U.uEye, eye);
-  gl.uniform1f(U.uMap, ss(1.6, 3.2, t) * (1 - ss(5.8, 8.6, t)));
-  gl.uniform1f(U.uDisp, ss(4.2, 9.2, t));
+  gl.uniform1f(U.uMap, ss(0.9, 2.2, t) * (1 - ss(5.8, 8.6, t)));
+  gl.uniform1f(U.uDisp, ss(3.4, 9.2, t));
   gl.uniform1f(U.uVeg, ss(8.4, 13.8, t));
   gl.uniform1f(U.uRock, ss(14.0, 16.4, t));
   gl.uniform1f(U.uSnow, ss(16.8, 18.8, t));
@@ -525,7 +530,7 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.
   gl.uniform2f(U.uTexSize, size[0], size[1]);
   gl.uniform2f(U.uExtent, EXTENT[0], EXTENT[1]);
   gl.uniform3fv(U.uSun, SUN);
-  gl.uniform1f(U.uPeak, FJELL.peak);
+  gl.uniform1f(U.uPeak, FJELL.peak); gl.uniform1f(U.uLow, FJELL.low || 0);
   gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
   try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Seilflyet ble ikke med:', err); glider.ok = false; }
   statusEl.hidden = true; ready = true;
