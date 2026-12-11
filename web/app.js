@@ -325,13 +325,13 @@ try {
   gl.linkProgram(glider.prog);
   if (!gl.getProgramParameter(glider.prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glider.prog));
   glider.U = { vp: gl.getUniformLocation(glider.prog, 'uViewProj'), model: gl.getUniformLocation(glider.prog, 'uModel'), sun: gl.getUniformLocation(glider.prog, 'uSun') };
-  // Deltavinge sett ovenfra (nesen mot -z), i enheter av vingespennet. Seil i flaggfarger, pilot hengende under.
-  const R = [0.50, 0.02, 0.04], W = [0.93, 0.93, 0.90], B = [0.0, 0.03, 0.13], P = [0.03, 0.03, 0.035];
+  // Deltavinge sett ovenfra (nesen mot -z), i enheter av vingespennet. Gult seil, pilot hengende under.
+  const R = [0.95, 0.66, 0.03], W = [1.0, 0.80, 0.12], B = [0.72, 0.40, 0.02], P = [0.03, 0.03, 0.035];   // gult seil: ytterst, midt, ravgul kjøl
   const nose = [0, 0, -0.36], tail = [0, -0.01, 0.20], lt = [-0.5, 0.05, 0.22], rt = [0.5, 0.05, 0.22];
   const mid = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   const tris = [];
   const tri = (a, b, c, col) => tris.push(...a, ...col, ...b, ...col, ...c, ...col);
-  for (const tip of [lt, rt]) {                       // hver vingehalvdel i tre striper: blå innerst, hvit, rød
+  for (const tip of [lt, rt]) {                       // hver vingehalvdel i tre gule toner: mørkest ved kjølen
     const a1 = mid(nose, tip, 0.16), a2 = mid(nose, tip, 0.26), b1 = mid(tail, tip, 0.16), b2 = mid(tail, tip, 0.26);
     tri(nose, a1, b1, B); tri(nose, b1, tail, B);
     tri(a1, a2, b2, W); tri(a1, b2, b1, W);
