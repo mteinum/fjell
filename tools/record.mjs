@@ -15,7 +15,7 @@ const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 
 const SIZE = opt('size', 1080), FPS = opt('fps', 30), HOLD = opt('hold', 3), LEAD = 0.6;
 const str = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : def; };
 const webDir = path.resolve(str('web', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site')));
-const PAGE = str('page', 'stetind/'), STILL = str('still', null);
+const PAGE = str('page', 'stetind/'), STILL = str('still', null), AT = opt('at', 0);   // --at: sekunder etter at fjellet er ferdig
 const out = path.resolve(args[0] ?? 'fjell.mp4');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
@@ -69,7 +69,7 @@ try {
     document.getElementById('gl').style.cssText = 'position:fixed;left:0;top:0;width:${SIZE}px;height:${SIZE}px'; 0`);
   const length = await evaluate('window.fjellOpptak.lengde');
   if (STILL) {
-    const url = await evaluate(`window.fjellOpptak.bilde(${length}, 0.1, 1.12)`);
+    const url = await evaluate(`window.fjellOpptak.bilde(${length + AT}, 0.1, ${AT ? 0.8 : 1.12})`);
     const { writeFile } = await import('node:fs/promises');
     await writeFile(path.resolve(STILL), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
     console.log(`skrev ${path.resolve(STILL)}`);

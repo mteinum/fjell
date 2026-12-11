@@ -48,6 +48,7 @@ uniform vec2 uExtent;
 uniform vec3 uSun;
 uniform vec3 uEye;
 uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uTree, uSnowLine;
+uniform vec3 uShadow;         // hanggliderens skygge: uv.x, uv.y, styrke
 
 vec2 tAt(ivec2 p) {
   vec4 t = texelFetch(uTerrain, clamp(p, ivec2(0), ivec2(uTexSize) - 1), 0);
@@ -147,6 +148,9 @@ void main() {
     lit = mix(lit, wcol, wk);
   }
 
+  float gsh = uShadow.z * sunVis * (1.0 - smoothstep(0.004, 0.017, length((vUV - uShadow.xy) * uExtent) / uExtent.x));
+  lit *= 1.0 - 0.55 * gsh;
+
   outColor = vec4(pow(aces(lit * 0.80), vec3(1.0 / 2.2)), 1.0);
 }`;
 
@@ -191,7 +195,7 @@ try {
 } catch (err) { console.error(err); fail('Kunne ikke starte grafikken på denne enheten.'); return; }
 gl.useProgram(prog);
 const U = {};
-for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uTree','uSnowLine'])
+for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uTree','uSnowLine','uShadow'])
   U[n] = gl.getUniformLocation(prog, n);
 
 // Rutenett: én vertex per 10 m, løftes i vertex-shaderen
@@ -204,7 +208,8 @@ for (let y = 0, k = 0; y < GY; y++) for (let x = 0; x < GX; x++) {
   const a = y * (GX + 1) + x, b = a + 1, c = a + GX + 1, d = c + 1;
   idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
 }
-gl.bindVertexArray(gl.createVertexArray());
+const terrainVAO = gl.createVertexArray();
+gl.bindVertexArray(terrainVAO);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 gl.bufferData(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -224,7 +229,7 @@ function loadTexture(src, unit, filter) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      resolve([img.naturalWidth, img.naturalHeight]);
+      resolve([img.naturalWidth, img.naturalHeight, img]);
     };
     img.onerror = () => reject(new Error('Fant ikke ' + src));
     img.src = src;
@@ -250,6 +255,7 @@ function frame(now) {
   if (!ready || capturing) return;
   if (playing) { t = Math.min(T_END, t + dt); if (t >= T_END) setPlaying(false); syncUI(); }
   if (!dragging && !reduced) cam.drift += dt * 0.012;
+  glider.t = (t >= T_END && !reduced) ? glider.t + dt : 0;      // flyr bare over det ferdige fjellet
 
   draw();
 }
@@ -271,6 +277,9 @@ function draw() {
   const eye = [target[0] + d * Math.cos(cam.el) * Math.sin(az), target[1] + d * Math.sin(cam.el), target[2] + d * Math.cos(cam.el) * Math.cos(az)];
   const vp = mul(perspective(30 * Math.PI / 180, aspect, 0.1, 80), lookAt(eye, target));
 
+  const gs = gliderState();
+  gl.useProgram(prog); gl.bindVertexArray(terrainVAO);
+  gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
   gl.uniformMatrix4fv(U.uViewProj, false, vp);
   gl.uniform3fv(U.uEye, eye);
   gl.uniform1f(U.uMap, ss(1.6, 3.2, t) * (1 - ss(5.8, 8.6, t)));
@@ -280,6 +289,131 @@ function draw() {
   gl.uniform1f(U.uSnow, ss(16.8, 18.8, t));
   gl.uniform1f(U.uWater, ss(17.2, 19.4, t));
   gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
+  if (gs) {
+    gl.useProgram(glider.prog); gl.bindVertexArray(glider.vao);
+    gl.uniformMatrix4fv(glider.U.vp, false, vp); gl.uniformMatrix4fv(glider.U.model, false, gs.model); gl.uniform3fv(glider.U.sun, SUN);
+    gl.drawArrays(gl.TRIANGLES, 0, glider.count);
+  }
+}
+
+// ---------- Hangglider ----------
+// Når fjellet er ferdig bygget, seiler en liten hangglider sakte rundt i kartet. Den er tegnet rundt
+// 25–30 ganger for stor (ellers ville den vært under én piksel), og kaster skygge på terrenget.
+const G_VERT = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aCol;
+uniform mat4 uViewProj, uModel;
+out vec3 vCol; out vec3 vW;
+void main() { vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vCol = aCol; gl_Position = uViewProj * w; }`;
+const G_FRAG = `#version 300 es
+precision highp float;
+in vec3 vCol; in vec3 vW;
+uniform vec3 uSun;
+out vec4 outColor;
+void main() {
+  vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+  float l = 0.45 + 0.75 * abs(dot(n, uSun));
+  outColor = vec4(pow(vCol * l, vec3(1.0 / 2.2)), 1.0);
+}`;
+const glider = { ok: false, t: 0, heights: null, gw: 0, gh: 0, path: null };
+const G_LAP = 110, G_SPAN = FJELL.extent[0] * 0.034, G_N = 720;   // sekunder per runde, vingespenn i km, punkter i banen
+try {
+  glider.prog = gl.createProgram();
+  gl.attachShader(glider.prog, shader(gl.VERTEX_SHADER, G_VERT));
+  gl.attachShader(glider.prog, shader(gl.FRAGMENT_SHADER, G_FRAG));
+  gl.linkProgram(glider.prog);
+  if (!gl.getProgramParameter(glider.prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glider.prog));
+  glider.U = { vp: gl.getUniformLocation(glider.prog, 'uViewProj'), model: gl.getUniformLocation(glider.prog, 'uModel'), sun: gl.getUniformLocation(glider.prog, 'uSun') };
+  // Deltavinge sett ovenfra (nesen mot -z), i enheter av vingespennet. Seil i flaggfarger, pilot hengende under.
+  const R = [0.50, 0.02, 0.04], W = [0.93, 0.93, 0.90], B = [0.0, 0.03, 0.13], P = [0.03, 0.03, 0.035];
+  const nose = [0, 0, -0.36], tail = [0, -0.01, 0.20], lt = [-0.5, 0.05, 0.22], rt = [0.5, 0.05, 0.22];
+  const mid = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const tris = [];
+  const tri = (a, b, c, col) => tris.push(...a, ...col, ...b, ...col, ...c, ...col);
+  for (const tip of [lt, rt]) {                       // hver vingehalvdel i tre striper: blå innerst, hvit, rød
+    const a1 = mid(nose, tip, 0.16), a2 = mid(nose, tip, 0.26), b1 = mid(tail, tip, 0.16), b2 = mid(tail, tip, 0.26);
+    tri(nose, a1, b1, B); tri(nose, b1, tail, B);
+    tri(a1, a2, b2, W); tri(a1, b2, b1, W);
+    tri(a2, tip, b2, R);
+  }
+  const p0 = [0, -0.13, -0.10], p1 = [0, -0.13, 0.20], wdt = 0.035;      // pilot: liggende, som et smalt kors
+  tri([p0[0] - wdt, p0[1], p0[2]], [p0[0] + wdt, p0[1], p0[2]], [p1[0] + wdt, p1[1], p1[2]], P);
+  tri([p0[0] - wdt, p0[1], p0[2]], [p1[0] + wdt, p1[1], p1[2]], [p1[0] - wdt, p1[1], p1[2]], P);
+  tri([0, p0[1] - wdt, p0[2]], [0, p0[1] + wdt, p0[2]], [0, p1[1] + wdt, p1[2]], P);
+  tri([0, p0[1] - wdt, p0[2]], [0, p1[1] + wdt, p1[2]], [0, p1[1] - wdt, p1[2]], P);
+  tri([-0.012, 0, 0.0], [0.012, 0, 0.0], [0, -0.13, 0.02], P);            // stroppen opp til kjølen
+  glider.count = tris.length / 6;
+  glider.vao = gl.createVertexArray();
+  gl.bindVertexArray(glider.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  glider.ok = true;
+} catch (err) { console.warn('Hangglideren ble ikke med:', err); }
+gl.useProgram(prog);
+
+// Terrenghøyde i meter på et punkt (km fra midten), fra et grovt rutenett lest ut av høydeteksturen.
+function groundAt(x, z) {
+  const u = x / FJELL.extent[0] + 0.5, v = z / FJELL.extent[1] + 0.5;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
+  const i = Math.min(glider.gw - 1, Math.floor(u * glider.gw)), j = Math.min(glider.gh - 1, Math.floor(v * glider.gh));
+  return glider.heights[j * glider.gw + i];
+}
+function initGlider(img) {
+  if (!glider.ok) return;
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  const px = cx.getImageData(0, 0, cv.width, cv.height).data, S = 8;      // hver 8. piksel holder for flyhøyden
+  glider.gw = Math.floor(cv.width / S); glider.gh = Math.floor(cv.height / S);
+  glider.heights = new Float32Array(glider.gw * glider.gh);
+  for (let j = 0; j < glider.gh; j++) for (let i = 0; i < glider.gw; i++) {
+    const k = ((j * S + 4) * cv.width + i * S + 4) * 4;
+    glider.heights[j * glider.gw + i] = (px[k] * 256 + px[k + 1]) / 20;
+  }
+  // Banen: en myk sløyfe rundt midten av kartet. Høyden følger terrenget med god klaring og glattes,
+  // så glideren stiger rolig over rygger i stedet for å hoppe.
+  const rx = FJELL.extent[0] * 0.31, rz = FJELL.extent[1] * 0.31, xs = [], zs = [], raw = [];
+  for (let n = 0; n < G_N; n++) {
+    const a = n / G_N * Math.PI * 2;
+    xs.push(rx * (Math.cos(a) + 0.16 * Math.cos(2 * a + 1.0))); zs.push(rz * (Math.sin(a) + 0.16 * Math.sin(3 * a)));
+    let h = 0;
+    for (const [dx, dz] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) h = Math.max(h, groundAt(xs[n] + dx, zs[n] + dz));
+    raw.push(h);
+  }
+  let alt = raw.map((_, n) => { let m = 0; for (let k = -14; k <= 14; k++) m = Math.max(m, raw[(n + k + G_N) % G_N]); return m + 220; });
+  for (let pass = 0; pass < 3; pass++)
+    alt = alt.map((_, n) => { let s = 0; for (let k = -22; k <= 22; k++) s += alt[(n + k + G_N) % G_N]; return s / 45; });
+  glider.path = { xs, zs, alt: alt.map((a, n) => Math.max(a, raw[n] + 60) / 1000) };
+}
+function gliderPoint(a) {                              // posisjon i km ved vinkel a (0..1 rundt banen)
+  const f = ((a % 1) + 1) % 1 * G_N, n = Math.floor(f), k = f - n, m = (n + 1) % G_N, p = glider.path;
+  return [p.xs[n] + (p.xs[m] - p.xs[n]) * k, p.alt[n] + (p.alt[m] - p.alt[n]) * k, p.zs[n] + (p.zs[m] - p.zs[n]) * k];
+}
+// Regner ut hvor glideren er nå: modellmatrise og hvor skyggen treffer bakken. null når den ikke vises.
+function gliderState() {
+  if (!glider.ok || !glider.path || glider.t <= 0) return null;
+  const a = 0.62 + glider.t / G_LAP, e = 0.004;
+  const p = gliderPoint(a), q0 = gliderPoint(a - e), q1 = gliderPoint(a + e);
+  let f = [q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]]; const fl = Math.hypot(...f); f = f.map(v => v / fl);
+  let r0 = [-f[2], 0, f[0]]; const rl = Math.hypot(...r0); r0 = r0.map(v => v / rl);              // høyre = f × opp
+  const u0 = [r0[1] * f[2] - r0[2] * f[1], r0[2] * f[0] - r0[0] * f[2], r0[0] * f[1] - r0[1] * f[0]];
+  const acc = [q1[0] - 2 * p[0] + q0[0], 0, q1[2] - 2 * p[2] + q0[2]];
+  const curve = (acc[0] * r0[0] + acc[2] * r0[2]) / (fl * fl / 4);                                 // krumning, + = høyresving
+  const bank = Math.max(-0.6, Math.min(0.6, curve * 1.4));                                         // legg seg inn i svingen
+  let u = [u0[0] + r0[0] * bank, u0[1] + r0[1] * bank, u0[2] + r0[2] * bank]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
+  const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+  const s = G_SPAN * ss(0, 1.4, glider.t);                                                         // vokser fram
+  const model = [r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0] * s, -f[1] * s, -f[2] * s, 0, p[0], p[1], p[2], 1];
+  // Skygge: gå fra glideren bort fra sola til vi treffer bakken
+  let shadow = [0, 0, 0];
+  for (let d = 0; d < 9; d += 0.02) {
+    const x = p[0] - SUN[0] * d, y = p[1] - SUN[1] * d, z = p[2] - SUN[2] * d, g = groundAt(x, z);
+    if (g < 0) break;
+    if (y * 1000 <= g) { shadow = [x / FJELL.extent[0] + 0.5, z / FJELL.extent[1] + 0.5, ss(0, 1.4, glider.t)]; break; }
+  }
+  return { model, shadow };
 }
 
 // ---------- Kontroller ----------
@@ -331,6 +465,7 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.
   gl.uniform3fv(U.uSun, SUN);
   gl.uniform1f(U.uPeak, FJELL.peak);
   gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
+  try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Hangglideren ble ikke med:', err); glider.ok = false; }
   statusEl.hidden = true; ready = true;
 }).catch(err => { console.error(err); fail('Terrengdataene lot seg ikke laste. Åpne siden via en webserver, ikke direkte fra fil.'); });
 requestAnimationFrame(frame);
@@ -341,6 +476,7 @@ window.fjellOpptak = {
   lengde: T_END,
   bilde(tid, drift, dist = 1.25) {
     capturing = true; cam.dist = dist; t = Math.min(T_END, Math.max(0, tid)); cam.drift = drift;
+    glider.t = Math.max(0, tid - T_END);
     draw(); return canvas.toDataURL('image/jpeg', 0.97);
   },
 };
