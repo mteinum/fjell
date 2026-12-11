@@ -295,6 +295,12 @@ function draw() {
     gl.useProgram(glider.prog); gl.bindVertexArray(glider.vao);
     gl.uniformMatrix4fv(glider.U.vp, false, vp); gl.uniformMatrix4fv(glider.U.model, false, gs.model); gl.uniform3fv(glider.U.sun, SUN);
     gl.drawArrays(gl.TRIANGLES, 0, glider.count);
+    gl.useProgram(glider.lprog);
+    gl.uniformMatrix4fv(glider.LU.uViewProj, false, vp); gl.uniformMatrix4fv(glider.LU.uModel, false, gs.model);
+    gl.uniform1f(glider.LU.uSize, Math.max(3, canvas.height * 0.007)); gl.uniform1f(glider.LU.uGlow, lightGlow(glider.t) * ss(1.0, 1.8, glider.t));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    for (const [pos, col] of LIGHTS) { gl.uniform3fv(glider.LU.uPos, pos); gl.uniform3fv(glider.LU.uCol, col); gl.drawArrays(gl.POINTS, 0, 1); }
+    gl.depthMask(true); gl.disable(gl.BLEND);
   }
 }
 
@@ -318,6 +324,27 @@ void main() {
   float l = 0.45 + 0.75 * abs(dot(n, uSun));
   outColor = vec4(pow(vCol * l, vec3(1.0 / 2.2)), 1.0);
 }`;
+// Lanterner på vingetuppene: rød på venstre, grønn på høyre, som pulserer rolig. De tegnes som små
+// lyspunkter additivt oppå flyet, og gjør det lettere å få øye på når det er lite på skjermen.
+const L_VERT = `#version 300 es
+precision highp float;
+uniform mat4 uViewProj, uModel;
+uniform vec3 uPos; uniform float uSize;
+void main() { gl_Position = uViewProj * uModel * vec4(uPos, 1.0); gl_PointSize = uSize; }`;
+const L_FRAG = `#version 300 es
+precision highp float;
+uniform vec3 uCol; uniform float uGlow;
+out vec4 outColor;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float g = exp(-d * d * 14.0) + pow(max(0.0, 1.0 - d), 3.0) * 0.35;      // kjerne og myk glorie
+  outColor = vec4(uCol * g * uGlow, 1.0);
+}`;
+const LIGHTS = [[[-0.505, 0.046, 0.015], [1.0, 0.10, 0.08]], [[0.505, 0.046, 0.015], [0.10, 1.0, 0.30]]];
+function lightGlow(time) {                         // svak hele tiden, med en myk puls hvert 1,8 sekund
+  const ph = time % 1.8;
+  return 0.55 + (ph < 0.6 ? 1.15 * Math.pow(Math.sin(ph / 0.6 * Math.PI), 2) : 0);
+}
 const glider = { ok: false, t: 0, heights: null, gw: 0, gh: 0, path: null };
 const G_LAP = 110, G_SPAN = FJELL.extent[0] * 0.046, G_N = 720;   // sekunder per runde, vingespenn i km, punkter i banen
 try {
@@ -354,6 +381,12 @@ try {
   // Halefinne, med rødt ror bakerst
   quad([0, 0.012, 0.215], [0, 0.082, 0.250], [0, 0.082, 0.272], [0, 0.012, 0.262], W);
   quad([0, 0.012, 0.262], [0, 0.082, 0.272], [0, 0.082, 0.288], [0, 0.012, 0.288], A);
+  glider.lprog = gl.createProgram();
+  gl.attachShader(glider.lprog, shader(gl.VERTEX_SHADER, L_VERT));
+  gl.attachShader(glider.lprog, shader(gl.FRAGMENT_SHADER, L_FRAG));
+  gl.linkProgram(glider.lprog);
+  if (!gl.getProgramParameter(glider.lprog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glider.lprog));
+  glider.LU = Object.fromEntries(['uViewProj', 'uModel', 'uPos', 'uSize', 'uCol', 'uGlow'].map(n => [n, gl.getUniformLocation(glider.lprog, n)]));
   glider.count = tris.length / 6;
   glider.vao = gl.createVertexArray();
   gl.bindVertexArray(glider.vao);
