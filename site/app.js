@@ -487,16 +487,34 @@ function setPlaying(p) {
 playBtn.addEventListener('click', () => { if (!playing && t >= T_END) t = 0; setPlaying(!playing); syncUI(); });
 scrub.addEventListener('input', () => { t = scrub.value / 1000 * T_END; setPlaying(false); syncUI(); });
 
-let px = 0, py = 0;
-canvas.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); });
+// Én finger (eller mus) roterer, to fingre zoomer ved å knipe.
+const zoom = f => { cam.dist = Math.min(1.8, Math.max(0.25, cam.dist * f)); };
+const fingers = new Map();
+let px = 0, py = 0, pinch = 0;
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+canvas.addEventListener('pointerdown', e => {
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  dragging = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId);
+  if (fingers.size === 2) pinch = spread();
+});
 canvas.addEventListener('pointermove', e => {
-  if (!dragging) return;
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size >= 2) {
+    const d = spread();
+    if (pinch > 0 && d > 0) zoom(pinch / d);
+    pinch = d; return;
+  }
   cam.az -= (e.clientX - px) * 0.005; cam.el = Math.min(1.5, Math.max(0.12, cam.el + (e.clientY - py) * 0.004));
   px = e.clientX; py = e.clientY;
 });
-const endDrag = () => { dragging = false; };
+const endDrag = e => {
+  fingers.delete(e.pointerId); pinch = 0; dragging = fingers.size > 0;
+  if (fingers.size === 1) { const f = [...fingers.values()][0]; px = f.x; py = f.y; }   // fortsett rotasjonen uten hopp
+};
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
-canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.min(1.8, Math.max(0.25, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+for (const g of ['gesturestart', 'gesturechange']) canvas.addEventListener(g, e => e.preventDefault());   // Safari: ikke zoom hele siden
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 
 if (location.hash === '#ferdig') { t = T_END; playing = false; }
 setPlaying(playing); syncUI();
