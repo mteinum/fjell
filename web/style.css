@@ -84,6 +84,11 @@
   .credit .kort { display: none; }
   /* Smal skjerm: stegene som én rad med tall (navnet står i teksten over), og kortere kildelinje */
   @media (max-width: 600px) {
+    /* Navigasjonen på egen rad øverst, så navn og nøkkeltall får hele bredden */
+    .top { flex-direction: column-reverse; align-items: stretch; gap: 0.5rem; }
+    .nav { align-self: flex-end; }
+    .name { max-width: none; }
+    .name p { margin-top: 0.5rem; }
     .steps { flex-wrap: nowrap; }
     .steps li { flex: 1; }
     .steps button { width: 100%; justify-content: center; padding: 0.55rem 0; }
