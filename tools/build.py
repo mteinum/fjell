@@ -152,8 +152,8 @@ def mountain_page(m, prev, nxt):
       <button id="play" type="button" aria-label="Pause"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
     </div>
-    {both(f"{CREDIT}, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Dra for å rotere, rull for å zoome. <span>{AUTHOR}</span> · {SWITCH_NB}",
-          f"{CREDIT_EN}, downsampled to {str(round(res, 1)).replace('.0', '')} m. Drag to rotate, scroll to zoom. <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
+    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",
+          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
   </section>
 </div>
 

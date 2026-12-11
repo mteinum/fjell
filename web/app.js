@@ -435,7 +435,7 @@ const ICON = { play: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.
 STEPS.forEach((s, i) => {
   const li = document.createElement('li'), b = document.createElement('button');
   b.type = 'button'; b.id = 'step-' + (i + 1);
-  b.innerHTML = '<i>' + (i + 1) + '</i>' + s.name;
+  b.innerHTML = '<i>' + (i + 1) + '</i><span>' + s.name + '</span>';
   b.addEventListener('click', () => { t = i + 1 < STEPS.length ? STEPS[i + 1].t - 0.01 : T_END; setPlaying(false); syncUI(); });
   li.appendChild(b); stepsEl.appendChild(li);
 });

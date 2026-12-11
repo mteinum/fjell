@@ -80,6 +80,20 @@
 
   .credit { margin: 0; font-family: var(--mono); font-size: 0.6875rem; color: var(--lichen); }
   .credit a { color: inherit; }
+  .credit .ekstra { white-space: normal; }
+  .credit .kort { display: none; }
+  /* Smal skjerm: stegene som én rad med tall (navnet står i teksten over), og kortere kildelinje */
+  @media (max-width: 600px) {
+    .steps { flex-wrap: nowrap; }
+    .steps li { flex: 1; }
+    .steps button { width: 100%; justify-content: center; padding: 0.55rem 0; }
+    .steps button i { font-size: 0.8125rem; opacity: 1; }
+    .steps button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .caption { min-height: 4.3em; }
+    .build { gap: 0.6rem; }
+    .credit .ekstra { display: none; }
+    .credit .kort { display: inline; }
+  }
   #status { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 0.8125rem; color: var(--lichen); pointer-events: none; text-align: center; padding: 1rem; }
 
   /* ---------- Forsiden ---------- */
