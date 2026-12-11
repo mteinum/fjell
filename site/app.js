@@ -244,7 +244,7 @@ const SUN = [Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cam = { az: FJELL.camAz, el: 0.60, dist: 1, drift: 0 };    // az 0 = sett fra sør, pi = fra nord
-let capturing = false;
+let capturing = false, captureShift = 0;   // captureShift: flytt bildet ned (andel av halv høyde) for å gi plass til tekst
 let t = reduced ? T_END : 0, playing = !reduced, last = 0, ready = false, dragging = false;
 
 const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -277,6 +277,7 @@ function draw() {
   const eye = [target[0] + d * Math.cos(cam.el) * Math.sin(az), target[1] + d * Math.sin(cam.el), target[2] + d * Math.cos(cam.el) * Math.cos(az)];
   const vp = mul(perspective(30 * Math.PI / 180, aspect, 0.1, 80), lookAt(eye, target));
 
+  if (capturing && captureShift) for (let c = 0; c < 4; c++) vp[c * 4 + 1] -= captureShift * vp[c * 4 + 3];
   const gs = gliderState();
   gl.useProgram(prog); gl.bindVertexArray(terrainVAO);
   gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
@@ -483,9 +484,9 @@ requestAnimationFrame(frame);
 window.fjellOpptak = {
   get klar() { return ready; },
   lengde: T_END,
-  bilde(tid, drift, dist = 1.25) {
+  bilde(tid, drift, dist = 1.25, flytid = null, ned = 0) {
     capturing = true; cam.dist = dist; t = Math.min(T_END, Math.max(0, tid)); cam.drift = drift;
-    glider.t = Math.max(0, tid - T_END);
+    glider.t = flytid ?? Math.max(0, tid - T_END); captureShift = ned;
     draw(); return canvas.toDataURL('image/jpeg', 0.97);
   },
 };

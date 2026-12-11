@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Store Venjetind fra laserdata</title>
+<meta name="description" content="Den høyeste tinden ved Romsdalen, høyere enn både Romsdalshornet og Trolltindene. 3D-modell bygget fra Kartverkets laserdata.">
+<meta property="og:title" content="Store Venjetind fra laserdata">
+<meta property="og:description" content="Den høyeste tinden ved Romsdalen, høyere enn både Romsdalshornet og Trolltindene.">
+<meta property="og:image" content="https://fjell.teinum.no/store-venjetind/thumb.jpg">
+<meta property="og:url" content="https://fjell.teinum.no/store-venjetind/">
+<meta name="theme-color" content="#07090b">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../style.css?v=a8ba625835">
+</head>
+<body>
+<canvas id="gl" aria-label="3D-modell av Store Venjetind bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome."></canvas>
+<div id="status">Laster terreng …</div>
+
+<div class="hud">
+  <header class="top">
+    <div class="name">
+      <h1>Store Venjetind</h1>
+      <div class="flagg" aria-hidden="true"></div>
+      <p><span>1852 moh.</span> · <span>Rauma, Møre og Romsdal</span> · <span>62°30′N 7°50′Ø</span> · <span>utsnitt 8 × 6 km</span></p>
+    </div>
+    <nav class="nav" aria-label="Flere fjell">
+      <a href="../jiehkkevarri/" title="Jiehkkevárri" aria-label="Forrige: Jiehkkevárri">←</a>
+      <a href="../">Alle fjell</a>
+      <a href="../stetind/" title="Stetind" aria-label="Neste: Stetind">→</a>
+    </nav>
+  </header>
+
+  <section class="build" aria-label="Byggingen av modellen">
+    <p class="caption" id="caption" aria-live="polite"></p>
+    <ol class="steps" id="steps"></ol>
+    <div class="transport">
+      <button id="play" type="button" aria-label="Pause"></button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen">
+    </div>
+    <p class="credit">Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0), nedsamplet til 4 m. Dra for å rotere, rull for å zoome. <span>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></span></p>
+  </section>
+</div>
+
+<script>window.FJELL = {"extent": [8, 6], "peak": 1850, "sunAz": 150, "sunEl": 28, "treeline": 800, "snowline": 1450, "camAz": 5.236, "v": "7b0b8acdcc", "steps": [{"t": 0.0, "name": "Flatt kart", "text": "Vi starter med en flat plate på 8 × 6 km."}, {"t": 1.6, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt."}, {"t": 4.2, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. Toppen når 1852 meter, med Romsdalshornet som nabo i vest."}, {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."}, {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."}, {"t": 16.8, "name": "Snø og vann", "text": "Til slutt snøfonner i høyden og vann i tjernene. Alt er prosedyrisk, styrt av høyde og helning."}]};</script>
+<script src="../app.js?v=b76596c66f"></script>
+</body>
+</html>
