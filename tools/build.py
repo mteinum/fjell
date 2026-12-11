@@ -7,7 +7,7 @@
   .venv/bin/python tools/build.py --thumbs     # HTML + forsidebilder, ingen baking
 
 For hvert fjell: hent høydedata (hvis data/<slug>.npy mangler), bak teksturer,
-skriv site/<slug>/index.html og ta et forsidebilde. Til slutt skrives forsiden.
+skriv site/<slug>/index.html, ta et forsidebilde og lag delingsbildet (og.jpg). Til slutt skrives forsiden.
 """
 import hashlib, html, json, math, os, re, shutil, subprocess, sys
 
@@ -116,7 +116,11 @@ def mountain_page(m, prev, nxt):
 <meta name="description" content="{e(m['blurb'])} 3D-modell bygget fra Kartverkets laserdata.">
 <meta property="og:title" content="{e(m['name'])} fra laserdata">
 <meta property="og:description" content="{e(m['blurb'])}">
-<meta property="og:image" content="{BASE_URL}/{m['slug']}/thumb.jpg">
+<meta property="og:image" content="{BASE_URL}/{m['slug']}/og.jpg?v={ver(f"site/{m['slug']}/og.jpg")}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="{BASE_URL}/{m['slug']}/">
 <meta name="theme-color" content="#07090b">
 {FONTS}
@@ -178,7 +182,12 @@ def front_page(ms):
 <title data-en data-en-text="Norwegian mountains from laser data">Norske fjell fra laserdata</title>
 <meta name="description" content="{len(ms)} norske fjell som 3D-modeller, bygget steg for steg fra Kartverkets laserskannede høydedata.">
 <meta property="og:title" content="Norske fjell fra laserdata">
-<meta property="og:image" content="{BASE_URL}/{ms[0]['slug']}/thumb.jpg">
+<meta property="og:description" content="{len(ms)} norske fjell som 3D-modeller, bygget steg for steg fra Kartverkets laserskannede høydedata.">
+<meta property="og:image" content="{BASE_URL}/og.jpg?v={ver("site/og.jpg")}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="{BASE_URL}/">
 <meta name="theme-color" content="#07090b">
 {FONTS}
@@ -248,7 +257,9 @@ def main():
             if not args or m["slug"] in args:
                 print(f"[{m['slug']}] forsidebilde …", flush=True)
                 run("node", "tools/record.mjs", "--web", "site", "--page", f"{m['slug']}/", "--still", f"site/{m['slug']}/thumb.jpg", "--size", "900")
-        write_pages()   # forsiden lenker til bildene med sjekksum
+        print("delingsbilder …", flush=True)
+        run(PY, "tools/og.py", *args)   # og.jpg per fjell + forsiden
+        write_pages()   # sidene lenker til bildene med sjekksum
     print(f"ferdig: site/ ({len(ms)} fjell)")
 
 

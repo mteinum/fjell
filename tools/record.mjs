@@ -74,7 +74,7 @@ try {
     document.getElementById('gl').style.cssText = 'position:fixed;left:0;top:0;width:${W}px;height:${H}px'; 0`);
   const length = await evaluate('window.fjellOpptak.lengde');
   if (STILL) {
-    const url = await evaluate(`window.fjellOpptak.bilde(${length + AT}, 0.1, ${DIST ?? (AT ? 0.8 : 1.12)})`);
+    const url = await evaluate(`window.fjellOpptak.bilde(${length + AT}, 0.1, ${DIST ?? (AT ? 0.8 : 1.12)}, null, ${SHIFT})`);
     const { writeFile } = await import('node:fs/promises');
     await writeFile(path.resolve(STILL), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
     console.log(`skrev ${path.resolve(STILL)}`);
