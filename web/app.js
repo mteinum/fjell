@@ -48,7 +48,7 @@ uniform vec2 uExtent;
 uniform vec3 uSun;
 uniform vec3 uEye;
 uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uTree, uSnowLine;
-uniform vec3 uShadow;         // hanggliderens skygge: uv.x, uv.y, styrke
+uniform vec3 uShadow;         // seilflyets skygge: uv.x, uv.y, styrke
 
 vec2 tAt(ivec2 p) {
   vec4 t = texelFetch(uTerrain, clamp(p, ivec2(0), ivec2(uTexSize) - 1), 0);
@@ -296,9 +296,9 @@ function draw() {
   }
 }
 
-// ---------- Hangglider ----------
-// Når fjellet er ferdig bygget, seiler en liten hangglider sakte rundt i kartet. Den er tegnet rundt
-// 25–30 ganger for stor (ellers ville den vært under én piksel), og kaster skygge på terrenget.
+// ---------- Seilfly ----------
+// Når fjellet er ferdig bygget, glir et lite seilfly sakte rundt i kartet. Det er tegnet rundt
+// 20 ganger for stort (ellers ville det vært knapt en piksel), og kaster skygge på terrenget.
 const G_VERT = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;
@@ -317,7 +317,7 @@ void main() {
   outColor = vec4(pow(vCol * l, vec3(1.0 / 2.2)), 1.0);
 }`;
 const glider = { ok: false, t: 0, heights: null, gw: 0, gh: 0, path: null };
-const G_LAP = 110, G_SPAN = FJELL.extent[0] * 0.034, G_N = 720;   // sekunder per runde, vingespenn i km, punkter i banen
+const G_LAP = 110, G_SPAN = FJELL.extent[0] * 0.046, G_N = 720;   // sekunder per runde, vingespenn i km, punkter i banen
 try {
   glider.prog = gl.createProgram();
   gl.attachShader(glider.prog, shader(gl.VERTEX_SHADER, G_VERT));
@@ -325,24 +325,33 @@ try {
   gl.linkProgram(glider.prog);
   if (!gl.getProgramParameter(glider.prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glider.prog));
   glider.U = { vp: gl.getUniformLocation(glider.prog, 'uViewProj'), model: gl.getUniformLocation(glider.prog, 'uModel'), sun: gl.getUniformLocation(glider.prog, 'uSun') };
-  // Deltavinge sett ovenfra (nesen mot -z), i enheter av vingespennet. Gult seil, pilot hengende under.
-  const R = [0.95, 0.66, 0.03], W = [1.0, 0.80, 0.12], B = [0.72, 0.40, 0.02], P = [0.03, 0.03, 0.035];   // gult seil: ytterst, midt, ravgul kjøl
-  const nose = [0, 0, -0.36], tail = [0, -0.01, 0.20], lt = [-0.5, 0.05, 0.22], rt = [0.5, 0.05, 0.22];
-  const mid = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  // Seilfly i enheter av vingespennet, nesen mot -z: lange, smale vinger, slank kropp og T-hale.
+  const W = [0.90, 0.91, 0.93], W2 = [0.80, 0.82, 0.86], C = [0.04, 0.06, 0.09], A = [0.62, 0.03, 0.04];   // hvit, hvit i skygge, kabinglass, rød
   const tris = [];
   const tri = (a, b, c, col) => tris.push(...a, ...col, ...b, ...col, ...c, ...col);
-  for (const tip of [lt, rt]) {                       // hver vingehalvdel i tre gule toner: mørkest ved kjølen
-    const a1 = mid(nose, tip, 0.16), a2 = mid(nose, tip, 0.26), b1 = mid(tail, tip, 0.16), b2 = mid(tail, tip, 0.26);
-    tri(nose, a1, b1, B); tri(nose, b1, tail, B);
-    tri(a1, a2, b2, W); tri(a1, b2, b1, W);
-    tri(a2, tip, b2, R);
+  const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+  for (const sx of [-1, 1]) {
+    // Vinge: bred ved roten, smal ytterst, litt V-form. Ytterst en liten rød winglet.
+    const rl = [sx * 0.015, 0.012, -0.030], rt = [sx * 0.015, 0.012, 0.042];
+    const ml = [sx * 0.30, 0.022, -0.012], mt = [sx * 0.30, 0.022, 0.036];
+    const tl = [sx * 0.50, 0.040, 0.004], tt = [sx * 0.50, 0.040, 0.026];
+    quad(rl, ml, mt, rt, W); quad(ml, tl, tt, mt, W);
+    tri(tl, tt, [sx * 0.512, 0.068, 0.024], A);
+    // Høyderor oppå finnen (T-hale)
+    quad([0, 0.082, 0.250], [sx * 0.085, 0.082, 0.262], [sx * 0.085, 0.082, 0.284], [0, 0.082, 0.288], W);
   }
-  const p0 = [0, -0.13, -0.10], p1 = [0, -0.13, 0.20], wdt = 0.035;      // pilot: liggende, som et smalt kors
-  tri([p0[0] - wdt, p0[1], p0[2]], [p0[0] + wdt, p0[1], p0[2]], [p1[0] + wdt, p1[1], p1[2]], P);
-  tri([p0[0] - wdt, p0[1], p0[2]], [p1[0] + wdt, p1[1], p1[2]], [p1[0] - wdt, p1[1], p1[2]], P);
-  tri([0, p0[1] - wdt, p0[2]], [0, p0[1] + wdt, p0[2]], [0, p1[1] + wdt, p1[2]], P);
-  tri([0, p0[1] - wdt, p0[2]], [0, p1[1] + wdt, p1[2]], [0, p1[1] - wdt, p1[2]], P);
-  tri([-0.012, 0, 0.0], [0.012, 0, 0.0], [0, -0.13, 0.02], P);            // stroppen opp til kjølen
+  // Kropp: fire sider mellom tverrsnitt som smalner mot halebommen
+  const ring = (z, w, h, y) => [[0, y + h, z], [w, y, z], [0, y - h, z], [-w, y, z]];
+  const rings = [ring(-0.085, 0.020, 0.024, 0.0), ring(-0.01, 0.021, 0.026, 0.0), ring(0.09, 0.010, 0.012, 0.004), ring(0.285, 0.005, 0.007, 0.010)];
+  const noseTip = [0, -0.006, -0.155];
+  for (let k = 0; k < 4; k++) {
+    const n = (k + 1) % 4, top = k === 0 || k === 3;
+    tri(noseTip, rings[0][k], rings[0][n], top ? C : W2);                      // nesen: glass oppe, hvit under
+    for (let r = 0; r < 3; r++) quad(rings[r][k], rings[r + 1][k], rings[r + 1][n], rings[r][n], r === 0 && top ? C : (top ? W : W2));
+  }
+  // Halefinne, med rødt ror bakerst
+  quad([0, 0.012, 0.215], [0, 0.082, 0.250], [0, 0.082, 0.272], [0, 0.012, 0.262], W);
+  quad([0, 0.012, 0.262], [0, 0.082, 0.272], [0, 0.082, 0.288], [0, 0.012, 0.288], A);
   glider.count = tris.length / 6;
   glider.vao = gl.createVertexArray();
   gl.bindVertexArray(glider.vao);
@@ -351,7 +360,7 @@ try {
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
   glider.ok = true;
-} catch (err) { console.warn('Hangglideren ble ikke med:', err); }
+} catch (err) { console.warn('Seilflyet ble ikke med:', err); }
 gl.useProgram(prog);
 
 // Terrenghøyde i meter på et punkt (km fra midten), fra et grovt rutenett lest ut av høydeteksturen.
@@ -465,7 +474,7 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.
   gl.uniform3fv(U.uSun, SUN);
   gl.uniform1f(U.uPeak, FJELL.peak);
   gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
-  try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Hangglideren ble ikke med:', err); glider.ok = false; }
+  try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Seilflyet ble ikke med:', err); glider.ok = false; }
   statusEl.hidden = true; ready = true;
 }).catch(err => { console.error(err); fail('Terrengdataene lot seg ikke laste. Åpne siden via en webserver, ikke direkte fra fil.'); });
 requestAnimationFrame(frame);
