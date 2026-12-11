@@ -62,8 +62,11 @@ jobs:
           live() { curl -fsS --retry 3 --retry-all-errors --retry-delay 3 "https://fjell.teinum.no/$1?deploy=${GITHUB_SHA}"; }
           refs() { grep -o '[a-z./-]*?v=[0-9a-f]*\|"v": *"[0-9a-f]*"\|<title>[^<]*</title>' | sort; }
           diff <(live "" | refs) <(refs < site/index.html)
-          curl -fsS -o /dev/null -w 'app.js %{content_type}\n' https://fjell.teinum.no/app.js | tee /dev/stderr | grep -q javascript
-          curl -fsS https://fjell.teinum.no/app.js | cmp - site/app.js
+          # Hent app.js og style.css med ?v= slik sidene gjør: uten den gir Cloudflare en gammel kopi i opptil 30 dager
+          app=$(grep -o 'app.js?v=[0-9a-f]*' site/stetind/index.html); css=$(grep -o 'style.css?v=[0-9a-f]*' site/index.html)
+          curl -fsS -o /dev/null -w 'app.js %{content_type}\n' "https://fjell.teinum.no/$app" | tee /dev/stderr | grep -q javascript
+          curl -fsS "https://fjell.teinum.no/$app" | cmp - site/app.js
+          curl -fsS "https://fjell.teinum.no/$css" | cmp - site/style.css
           for page in site/*/index.html; do
             slug=$(basename "$(dirname "$page")")
             diff <(live "$slug/" | refs) <(refs < "$page")
