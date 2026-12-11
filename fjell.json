@@ -348,5 +348,32 @@
    "relief": "The summit reaches 1,852 metres, with Romsdalshornet as its neighbour to the west.",
    "water": "the tarns"
   }
+ },
+ {
+  "slug": "sorvaer",
+  "name": "Sørvær",
+  "height": 375,
+  "place": "Hasvik, Finnmark",
+  "lat": 70.6323,
+  "lon": 21.9856,
+  "extent": [
+   8,
+   6
+  ],
+  "camFrom": 235,
+  "sunAz": 200,
+  "sunEl": 26,
+  "treeline": 40,
+  "snowline": 1200,
+  "water": "havet rundt Sørvær og vatna innenfor",
+  "blurb": "Fiskeværet ytterst på Sørøya i Finnmark, med åpent hav i vest og treløse kystfjell i ryggen.",
+  "relief": "Fjellene er lave, men bratte mot havet. Fuglen nord for været er høyest i utsnittet, 375 meter.",
+  "en": {
+   "blurb": "The fishing village at the outer edge of Sørøya in Finnmark, with open sea to the west and treeless coastal mountains behind it.",
+   "relief": "The mountains are low but steep towards the sea. Fuglen, north of the village, is the highest in view at 375 metres.",
+   "water": "the sea around Sørvær and the lakes inland"
+  },
+  "dx": 1500,
+  "dy": 0
  }
 ]
