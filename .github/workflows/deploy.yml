@@ -56,14 +56,19 @@ jobs:
           CPANEL_SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
         run: bash deploy/deploy-cpanel.sh --deploy
       - name: Kontroller at siden svarer
+        # Cloudflare skriver om e-postadressen i bunnteksten (Email Obfuscation), så HTML-en kan ikke
+        # sammenlignes byte for byte. Sjekk i stedet at hver side peker på samme versjoner som i repoet.
         run: |
-          curl -fsS --retry 3 --retry-all-errors --retry-delay 3 -o "$RUNNER_TEMP/live.html" "https://fjell.teinum.no/?deploy=${GITHUB_SHA}"
-          cmp site/index.html "$RUNNER_TEMP/live.html"
+          live() { curl -fsS --retry 3 --retry-all-errors --retry-delay 3 "https://fjell.teinum.no/$1?deploy=${GITHUB_SHA}"; }
+          refs() { grep -o '[a-z./-]*?v=[0-9a-f]*\|"v": *"[0-9a-f]*"\|<title>[^<]*</title>' | sort; }
+          diff <(live "" | refs) <(refs < site/index.html)
           curl -fsS -o /dev/null -w 'app.js %{content_type}\n' https://fjell.teinum.no/app.js | tee /dev/stderr | grep -q javascript
+          curl -fsS https://fjell.teinum.no/app.js | cmp - site/app.js
           for page in site/*/index.html; do
             slug=$(basename "$(dirname "$page")")
-            curl -fsS "https://fjell.teinum.no/$slug/?deploy=${GITHUB_SHA}" | cmp - "$page"
+            diff <(live "$slug/" | refs) <(refs < "$page")
             v=$(grep -o '"v": *"[0-9a-f]*"' "$page" | grep -o '[0-9a-f]\{6,\}')
             curl -fsS "https://fjell.teinum.no/$slug/terrain.png?v=$v" | cmp - "site/$slug/terrain.png"
+            curl -fsS "https://fjell.teinum.no/$slug/mask.png?v=$v" | cmp - "site/$slug/mask.png"
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://fjell.teinum.no/)" = 301
