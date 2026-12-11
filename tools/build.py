@@ -153,8 +153,8 @@ def mountain_page(m, prev, nxt):
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
       <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names">{both('Navn', 'Names')}</button>
     </div>
-    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",
-          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
+    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",
+          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Lakes: NVE. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
   </section>
 </div>
 
@@ -205,8 +205,8 @@ def front_page(ms):
   <ul class="grid">
 {cards}
   </ul>
-  <footer class="foot">{both(f"{CREDIT}. Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.",
-                              f"{CREDIT_EN}. The colours are procedural, computed from elevation and slope, and are not aerial photos.", "p")}
+  <footer class="foot">{both(f"{CREDIT}. Innsjøer og navn på dem fra NVE. Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.",
+                              f"{CREDIT_EN}. Lakes and their names from NVE. The colours are procedural, computed from elevation and slope, and are not aerial photos.", "p")}
     <p>{AUTHOR} · {both(SWITCH_NB, SWITCH_EN)}</p></footer>
 </main>
 </body>
