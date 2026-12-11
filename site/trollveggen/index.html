@@ -1,9 +1,18 @@
 <!doctype html>
-<html lang="nb">
+<html lang="nb" data-en>
 <head>
 <meta charset="utf-8">
+<script>(function(){var d=document,h=d.documentElement,l=null,q=/[?&]lang=(en|no|nb)/.exec(location.search);
+if(q)l=q[1]==='en'?'en':'nb';
+try{if(l)localStorage.setItem('lang',l);else l=localStorage.getItem('lang')}catch(e){}
+if(l!=='en'&&l!=='nb'){l='en';var a=navigator.languages||[navigator.language||''];
+for(var i=0;i<a.length;i++){var c=(a[i]||'').slice(0,2).toLowerCase();if(c==='nb'||c==='nn'||c==='no'){l='nb';break}if(c==='en')break}}
+h.lang=l;if(l!=='en')return;
+function sw(){var n=d.querySelectorAll('[data-en]');for(var i=0;i<n.length;i++){var at=n[i].attributes;
+for(var j=at.length-1;j>=0;j--)if(at[j].name.indexOf('data-en-')===0){var k=at[j].name.slice(8);if(k==='text')n[i].textContent=at[j].value;else n[i].setAttribute(k,at[j].value)}}}
+sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Trollveggen fra laserdata</title>
+<title data-en data-en-text="Trollveggen from laser data">Trollveggen fra laserdata</title>
 <meta name="description" content="Europas høyeste loddrette fjellvegg, med Trolltindene på den ene siden av Romsdalen og Romsdalshornet på den andre. 3D-modell bygget fra Kartverkets laserdata.">
 <meta property="og:title" content="Trollveggen fra laserdata">
 <meta property="og:description" content="Europas høyeste loddrette fjellvegg, med Trolltindene på den ene siden av Romsdalen og Romsdalshornet på den andre.">
@@ -12,38 +21,38 @@
 <meta name="theme-color" content="#07090b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../style.css?v=a8ba625835">
+<link rel="stylesheet" href="../style.css?v=bdca72436d">
 </head>
 <body>
-<canvas id="gl" aria-label="3D-modell av Trollveggen bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome."></canvas>
-<div id="status">Laster terreng …</div>
+<canvas id="gl" aria-label="3D-modell av Trollveggen bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome." data-en data-en-aria-label="3D model of Trollveggen built from the Norwegian Mapping Authority's laser data. Drag to rotate, scroll to zoom."></canvas>
+<div id="status"><span lang="nb">Laster terreng …</span><span lang="en">Loading terrain …</span></div>
 
 <div class="hud">
   <header class="top">
     <div class="name">
       <h1>Trollveggen</h1>
       <div class="flagg" aria-hidden="true"></div>
-      <p><span>1788 moh.</span> · <span>Rauma, Møre og Romsdal</span> · <span>62°29′N 7°45′Ø</span> · <span>utsnitt 10 × 7,5 km</span></p>
+      <p lang="nb"><span>1788 moh.</span> · <span>Rauma, Møre og Romsdal</span> · <span>62°29′N 7°45′Ø</span> · <span>utsnitt 10 × 7,5 km</span></p><p lang="en"><span>1,788 m</span> · <span>Rauma, Møre og Romsdal</span> · <span>62°29′N 7°45′E</span> · <span>area 10 × 7.5 km</span></p>
     </div>
-    <nav class="nav" aria-label="Flere fjell">
-      <a href="../stetind/" title="Stetind" aria-label="Forrige: Stetind">←</a>
-      <a href="../">Alle fjell</a>
-      <a href="../segla/" title="Segla" aria-label="Neste: Segla">→</a>
+    <nav class="nav" aria-label="Flere fjell" data-en data-en-aria-label="More mountains">
+      <a href="../stetind/" title="Stetind" aria-label="Forrige: Stetind" data-en data-en-aria-label="Previous: Stetind">←</a>
+      <a href="../"><span lang="nb">Alle fjell</span><span lang="en">All mountains</span></a>
+      <a href="../segla/" title="Segla" aria-label="Neste: Segla" data-en data-en-aria-label="Next: Segla">→</a>
     </nav>
   </header>
 
-  <section class="build" aria-label="Byggingen av modellen">
+  <section class="build" aria-label="Byggingen av modellen" data-en data-en-aria-label="Building the model">
     <p class="caption" id="caption" aria-live="polite"></p>
     <ol class="steps" id="steps"></ol>
     <div class="transport">
       <button id="play" type="button" aria-label="Pause"></button>
-      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen">
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
     </div>
-    <p class="credit">Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0), nedsamplet til 5 m. Dra for å rotere, rull for å zoome. <span>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></span></p>
+    <p class="credit" lang="nb">Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0), nedsamplet til 5 m. Dra for å rotere, rull for å zoome. <span>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></span> · <a href="?lang=en" hreflang="en">English</a></p><p class="credit" lang="en">Elevation data: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0), downsampled to 5 m. Drag to rotate, scroll to zoom. <span>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></span> · <a href="?lang=no" hreflang="nb">Norsk</a></p>
   </section>
 </div>
 
-<script>window.FJELL = {"extent": [10, 7.5], "peak": 1850, "sunAz": 140, "sunEl": 26, "treeline": 800, "snowline": 1450, "camAz": 2.094, "v": "7155c01c45", "steps": [{"t": 0.0, "name": "Flatt kart", "text": "Vi starter med en flat plate på 10 × 7,5 km."}, {"t": 1.6, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt."}, {"t": 4.2, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. Fra elva Rauma i dalbunnen er det over 1700 meter opp til Store Trolltind."}, {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."}, {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."}, {"t": 16.8, "name": "Snø og vann", "text": "Til slutt snøfonner i høyden og vann i tjernene. Alt er prosedyrisk, styrt av høyde og helning."}]};</script>
-<script src="../app.js?v=b76596c66f"></script>
+<script>window.FJELL = {"extent": [10, 7.5], "peak": 1850, "sunAz": 140, "sunEl": 26, "treeline": 800, "snowline": 1450, "camAz": 2.094, "v": "7155c01c45", "steps": {"nb": [{"t": 0.0, "name": "Flatt kart", "text": "Vi starter med en flat plate på 10 × 7,5 km."}, {"t": 1.6, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt."}, {"t": 4.2, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. Fra elva Rauma i dalbunnen er det over 1700 meter opp til Store Trolltind."}, {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."}, {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."}, {"t": 16.8, "name": "Snø og vann", "text": "Til slutt snøfonner i høyden og vann i tjernene. Alt er prosedyrisk, styrt av høyde og helning."}], "en": [{"t": 0.0, "name": "Flat map", "text": "We start with a flat slab, 10 × 7.5 km."}, {"t": 1.6, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low."}, {"t": 4.2, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. From the river Rauma on the valley floor it is more than 1,700 metres up to Store Trolltind."}, {"t": 8.8, "name": "Vegetation", "text": "The first colour layer follows elevation: forest and grass at the bottom, heather and bare ridges higher up."}, {"t": 14.0, "name": "Rock and scree", "text": "Where it is steep enough, bare rock takes over. Pale scree and gravel gather in hollows and gullies."}, {"t": 16.8, "name": "Snow and water", "text": "Finally, snow patches up high and water in the tarns. Everything is procedural, driven by elevation and slope."}]}};</script>
+<script src="../app.js?v=76627051dc"></script>
 </body>
 </html>

@@ -18,6 +18,21 @@ FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n
          '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700'
          '&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">')
 CREDIT = 'Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0)'
+CREDIT_EN = 'Elevation data: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0)'
+SWITCH_NB = '<a href="?lang=en" hreflang="en">English</a>'
+SWITCH_EN = '<a href="?lang=no" hreflang="nb">Norsk</a>'
+# Språkvalg: ?lang=en|no (huskes), ellers første treff i nettleserens språkliste; norsk uten JavaScript.
+# Tekst ligger dobbelt i HTML-en med lang="nb"/lang="en", og style.css skjuler den som ikke gjelder.
+# Attributter (aria-label, alt, title) og <title> byttes fra data-en-* når språket er engelsk.
+LANG_JS = """<script>(function(){var d=document,h=d.documentElement,l=null,q=/[?&]lang=(en|no|nb)/.exec(location.search);
+if(q)l=q[1]==='en'?'en':'nb';
+try{if(l)localStorage.setItem('lang',l);else l=localStorage.getItem('lang')}catch(e){}
+if(l!=='en'&&l!=='nb'){l='en';var a=navigator.languages||[navigator.language||''];
+for(var i=0;i<a.length;i++){var c=(a[i]||'').slice(0,2).toLowerCase();if(c==='nb'||c==='nn'||c==='no'){l='nb';break}if(c==='en')break}}
+h.lang=l;if(l!=='en')return;
+function sw(){var n=d.querySelectorAll('[data-en]');for(var i=0;i<n.length;i++){var at=n[i].attributes;
+for(var j=at.length-1;j>=0;j--)if(at[j].name.indexOf('data-en-')===0){var k=at[j].name.slice(8);if(k==='text')n[i].textContent=at[j].value;else n[i].setAttribute(k,at[j].value)}}}
+sw();d.addEventListener('DOMContentLoaded',sw)})();</script>"""
 AUTHOR = 'Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a>'
 e = html.escape
 
@@ -47,12 +62,25 @@ def num(v):
     return str(v).replace(".", ",")
 
 
+def both(nb, en, tag="span", cls=""):
+    """Samme element på norsk og engelsk; style.css viser det som passer <html lang>."""
+    c = f' class="{cls}"' if cls else ""
+    return f'<{tag}{c} lang="nb">{nb}</{tag}><{tag}{c} lang="en">{en}</{tag}>'
+
+
+def place_en(p):
+    kommune, sep, fylke = p.partition(", ")   # fylkesnavn som «Møre og Romsdal» skal stå urørt
+    return kommune.replace(" og ", " and ") + sep + fylke
+
+
 def steps(m):
     w, h = m["extent"]
     snow = m["snowline"] < m["peak"]
     last = ("Til slutt snøfonner i høyden og vann i " if snow else "Til slutt vann i ") + m["water"] + \
         ". Alt er prosedyrisk, styrt av høyde og helning."
-    return [
+    last_en = ("Finally, snow patches up high and water in " if snow else "Finally, water in ") + m["en"]["water"] + \
+        ". Everything is procedural, driven by elevation and slope."
+    nb = [
         {"t": 0.0, "name": "Flatt kart", "text": f"Vi starter med en flat plate på {num(w)} × {num(h)} km."},
         {"t": 1.6, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt."},
         {"t": 4.2, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. " + m["relief"]},
@@ -60,6 +88,15 @@ def steps(m):
         {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."},
         {"t": 16.8, "name": "Snø og vann" if snow else "Vann", "text": last},
     ]
+    en = [
+        {"t": 0.0, "name": "Flat map", "text": f"We start with a flat slab, {w} × {h} km."},
+        {"t": 1.6, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low."},
+        {"t": 4.2, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. " + m["en"]["relief"]},
+        {"t": 8.8, "name": "Vegetation", "text": "The first colour layer follows elevation: forest and grass at the bottom, heather and bare ridges higher up."},
+        {"t": 14.0, "name": "Rock and scree", "text": "Where it is steep enough, bare rock takes over. Pale scree and gravel gather in hollows and gullies."},
+        {"t": 16.8, "name": "Snow and water" if snow else "Water", "text": last_en},
+    ]
+    return {"nb": nb, "en": en}
 
 
 def mountain_page(m, prev, nxt):
@@ -70,11 +107,12 @@ def mountain_page(m, prev, nxt):
            "v": ver(f"site/{m['slug']}/terrain.png", f"site/{m['slug']}/mask.png"), "steps": steps(m)}
     res = m["extent"][0] * 1000 / 2000
     return f"""<!doctype html>
-<html lang="nb">
+<html lang="nb" data-en>
 <head>
 <meta charset="utf-8">
+{LANG_JS}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{e(m['name'])} fra laserdata</title>
+<title data-en data-en-text="{e(m['name'])} from laser data">{e(m['name'])} fra laserdata</title>
 <meta name="description" content="{e(m['blurb'])} 3D-modell bygget fra Kartverkets laserdata.">
 <meta property="og:title" content="{e(m['name'])} fra laserdata">
 <meta property="og:description" content="{e(m['blurb'])}">
@@ -85,31 +123,33 @@ def mountain_page(m, prev, nxt):
 <link rel="stylesheet" href="../style.css?v={ver('web/style.css')}">
 </head>
 <body>
-<canvas id="gl" aria-label="3D-modell av {e(m['name'])} bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome."></canvas>
-<div id="status">Laster terreng …</div>
+<canvas id="gl" aria-label="3D-modell av {e(m['name'])} bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome." data-en data-en-aria-label="3D model of {e(m['name'])} built from the Norwegian Mapping Authority's laser data. Drag to rotate, scroll to zoom."></canvas>
+<div id="status">{both('Laster terreng …', 'Loading terrain …')}</div>
 
 <div class="hud">
   <header class="top">
     <div class="name">
       <h1>{e(m['name'])}</h1>
       <div class="flagg" aria-hidden="true"></div>
-      <p><span>{m['height']} moh.</span> · <span>{e(m['place'])}</span> · <span>{dms(m['lat'], m['lon'])}</span> · <span>utsnitt {num(w)} × {num(h)} km</span></p>
+      {both(f"<span>{m['height']} moh.</span> · <span>{e(m['place'])}</span> · <span>{dms(m['lat'], m['lon'])}</span> · <span>utsnitt {num(w)} × {num(h)} km</span>",
+            f"<span>{m['height']:,} m</span> · <span>{e(place_en(m['place']))}</span> · <span>{dms(m['lat'], m['lon'])[:-1]}E</span> · <span>area {w} × {h} km</span>", "p")}
     </div>
-    <nav class="nav" aria-label="Flere fjell">
-      <a href="../{prev['slug']}/" title="{e(prev['name'])}" aria-label="Forrige: {e(prev['name'])}">←</a>
-      <a href="../">Alle fjell</a>
-      <a href="../{nxt['slug']}/" title="{e(nxt['name'])}" aria-label="Neste: {e(nxt['name'])}">→</a>
+    <nav class="nav" aria-label="Flere fjell" data-en data-en-aria-label="More mountains">
+      <a href="../{prev['slug']}/" title="{e(prev['name'])}" aria-label="Forrige: {e(prev['name'])}" data-en data-en-aria-label="Previous: {e(prev['name'])}">←</a>
+      <a href="../">{both('Alle fjell', 'All mountains')}</a>
+      <a href="../{nxt['slug']}/" title="{e(nxt['name'])}" aria-label="Neste: {e(nxt['name'])}" data-en data-en-aria-label="Next: {e(nxt['name'])}">→</a>
     </nav>
   </header>
 
-  <section class="build" aria-label="Byggingen av modellen">
+  <section class="build" aria-label="Byggingen av modellen" data-en data-en-aria-label="Building the model">
     <p class="caption" id="caption" aria-live="polite"></p>
     <ol class="steps" id="steps"></ol>
     <div class="transport">
       <button id="play" type="button" aria-label="Pause"></button>
-      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen">
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
     </div>
-    <p class="credit">{CREDIT}, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Dra for å rotere, rull for å zoome. <span>{AUTHOR}</span></p>
+    {both(f"{CREDIT}, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Dra for å rotere, rull for å zoome. <span>{AUTHOR}</span> · {SWITCH_NB}",
+          f"{CREDIT_EN}, downsampled to {str(round(res, 1)).replace('.0', '')} m. Drag to rotate, scroll to zoom. <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
   </section>
 </div>
 
@@ -122,19 +162,20 @@ def mountain_page(m, prev, nxt):
 
 def front_page(ms):
     cards = "\n".join(f"""    <li><a class="card" href="{m['slug']}/">
-      <img src="{m['slug']}/thumb.jpg?v={ver(f"site/{m['slug']}/thumb.jpg")}" alt="3D-modell av {e(m['name'])}" width="900" height="900" loading="lazy">
+      <img src="{m['slug']}/thumb.jpg?v={ver(f"site/{m['slug']}/thumb.jpg")}" alt="3D-modell av {e(m['name'])}" data-en data-en-alt="3D model of {e(m['name'])}" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>{e(m['name'])}</h2>
-        <p class="meta">{m['height']} moh. · {e(m['place'])}</p>
-        <p>{e(m['blurb'])}</p>
+        {both(f"{m['height']} moh. · {e(m['place'])}", f"{m['height']:,} m · {e(place_en(m['place']))}", "p", "meta")}
+        {both(e(m['blurb']), e(m['en']['blurb']), "p")}
       </div>
     </a></li>""" for m in ms)
     return f"""<!doctype html>
-<html lang="nb">
+<html lang="nb" data-en>
 <head>
 <meta charset="utf-8">
+{LANG_JS}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Norske fjell fra laserdata</title>
+<title data-en data-en-text="Norwegian mountains from laser data">Norske fjell fra laserdata</title>
 <meta name="description" content="{len(ms)} norske fjell som 3D-modeller, bygget steg for steg fra Kartverkets laserskannede høydedata.">
 <meta property="og:title" content="Norske fjell fra laserdata">
 <meta property="og:image" content="{BASE_URL}/{ms[0]['slug']}/thumb.jpg">
@@ -146,15 +187,17 @@ def front_page(ms):
 <body class="forside">
 <main class="wrap">
   <header class="intro">
-    <h1>Norske fjell fra laserdata</h1>
+    <h1>{both('Norske fjell fra laserdata', 'Norwegian mountains from laser data')}</h1>
     <div class="flagg" aria-hidden="true"></div>
-    <p>{len(ms)} fjell i sann målestokk, bygget fra Kartverkets laserskannede høydemodell. Hver modell starter som et flatt kart og får relieff, vegetasjon, berg, snø og vann lagt på steg for steg. Velg et fjell, og dra for å se det fra alle kanter.</p>
+    {both(f"{len(ms)} fjell i sann målestokk, bygget fra Kartverkets laserskannede høydemodell. Hver modell starter som et flatt kart og får relieff, vegetasjon, berg, snø og vann lagt på steg for steg. Velg et fjell, og dra for å se det fra alle kanter.",
+          f"{len(ms)} mountains at true scale, built from the Norwegian Mapping Authority's laser-scanned elevation model. Each model starts as a flat map and gains relief, vegetation, rock, snow and water step by step. Pick a mountain, and drag to see it from every side.", "p")}
   </header>
   <ul class="grid">
 {cards}
   </ul>
-  <footer class="foot"><p>{CREDIT}. Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.</p>
-    <p>{AUTHOR}</p></footer>
+  <footer class="foot">{both(f"{CREDIT}. Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.",
+                              f"{CREDIT_EN}. The colours are procedural, computed from elevation and slope, and are not aerial photos.", "p")}
+    <p>{AUTHOR} · {both(SWITCH_NB, SWITCH_EN)}</p></footer>
 </main>
 </body>
 </html>

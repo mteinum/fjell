@@ -3,7 +3,8 @@
 
 // Fjellet kommer fra siden: window.FJELL (laget av tools/build.py fra fjell.json)
 const FJELL = window.FJELL;
-const STEPS = FJELL.steps;
+const EN = document.documentElement.lang === 'en';
+const STEPS = FJELL.steps[EN ? 'en' : 'nb'];
 const T_END = 20.5;
 
 // ---------- Shadere ----------
@@ -178,7 +179,7 @@ const canvas = document.getElementById('gl');
 const statusEl = document.getElementById('status');
 const fail = msg => { statusEl.textContent = msg; statusEl.hidden = false; };
 const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
-if (!gl) { fail('Nettleseren støtter ikke WebGL 2, så modellen kan ikke tegnes her.'); return; }
+if (!gl) { fail(EN ? 'This browser does not support WebGL 2, so the model cannot be drawn here.' : 'Nettleseren støtter ikke WebGL 2, så modellen kan ikke tegnes her.'); return; }
 
 function shader(type, src) {
   const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -192,7 +193,7 @@ try {
   gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-} catch (err) { console.error(err); fail('Kunne ikke starte grafikken på denne enheten.'); return; }
+} catch (err) { console.error(err); fail(EN ? 'Could not start the graphics on this device.' : 'Kunne ikke starte grafikken på denne enheten.'); return; }
 gl.useProgram(prog);
 const U = {};
 for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uTree','uSnowLine','uShadow'])
@@ -448,7 +449,7 @@ function syncUI() {
 }
 function setPlaying(p) {
   playing = p; playBtn.innerHTML = p ? ICON.pause : ICON.play;
-  playBtn.setAttribute('aria-label', p ? 'Pause' : (t >= T_END ? 'Spill av fra start' : 'Spill av'));
+  playBtn.setAttribute('aria-label', p ? 'Pause' : (t >= T_END ? (EN ? 'Play from the start' : 'Spill av fra start') : (EN ? 'Play' : 'Spill av')));
 }
 playBtn.addEventListener('click', () => { if (!playing && t >= T_END) t = 0; setPlaying(!playing); syncUI(); });
 scrub.addEventListener('input', () => { t = scrub.value / 1000 * T_END; setPlaying(false); syncUI(); });
@@ -477,7 +478,7 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.
   gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
   try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Seilflyet ble ikke med:', err); glider.ok = false; }
   statusEl.hidden = true; ready = true;
-}).catch(err => { console.error(err); fail('Terrengdataene lot seg ikke laste. Åpne siden via en webserver, ikke direkte fra fil.'); });
+}).catch(err => { console.error(err); fail(EN ? 'The terrain data could not be loaded. Open the page through a web server, not directly from a file.' : 'Terrengdataene lot seg ikke laste. Åpne siden via en webserver, ikke direkte fra fil.'); });
 requestAnimationFrame(frame);
 
 // Opptak (tools/record.mjs): tegner ett bestemt tidspunkt og returnerer bildet.

@@ -17,7 +17,12 @@
   "snowline": 1085,
   "water": "Stefjorden og tjernene",
   "blurb": "Norges nasjonalfjell. En obelisk av granitt rett opp fra Stefjorden.",
-  "relief": "Toppen stiger 1392 meter rett opp fra fjorden."
+  "relief": "Toppen stiger 1392 meter rett opp fra fjorden.",
+  "en": {
+   "blurb": "Norway's national mountain. A granite obelisk rising straight out of Stefjorden.",
+   "relief": "The summit rises 1,392 metres straight up from the fjord.",
+   "water": "Stefjorden and the tarns"
+  }
  },
  {
   "slug": "trollveggen",
@@ -37,7 +42,12 @@
   "snowline": 1450,
   "water": "tjernene",
   "blurb": "Europas høyeste loddrette fjellvegg, med Trolltindene på den ene siden av Romsdalen og Romsdalshornet på den andre.",
-  "relief": "Fra elva Rauma i dalbunnen er det over 1700 meter opp til Store Trolltind."
+  "relief": "Fra elva Rauma i dalbunnen er det over 1700 meter opp til Store Trolltind.",
+  "en": {
+   "blurb": "Europe's tallest vertical rock face, with the Trolltindene peaks on one side of Romsdalen and Romsdalshornet on the other.",
+   "relief": "From the river Rauma on the valley floor it is more than 1,700 metres up to Store Trolltind.",
+   "water": "the tarns"
+  }
  },
  {
   "slug": "segla",
@@ -57,7 +67,12 @@
   "snowline": 3000,
   "water": "Mefjorden og Øyfjorden",
   "blurb": "Seilet på Senja. Slak rygg på den ene siden, stup rett i havet på den andre.",
-  "relief": "Fra toppen faller veggen over 600 meter rett ned i Mefjorden."
+  "relief": "Fra toppen faller veggen over 600 meter rett ned i Mefjorden.",
+  "en": {
+   "blurb": "The Sail on Senja. A gentle ridge on one side, a sheer drop into the sea on the other.",
+   "relief": "From the summit the wall falls more than 600 metres straight into Mefjorden.",
+   "water": "Mefjorden and Øyfjorden"
+  }
  },
  {
   "slug": "reine",
@@ -77,7 +92,12 @@
   "snowline": 3000,
   "water": "Reinefjorden",
   "blurb": "Lofotveggen på sitt spisseste. Olstinden står som en pyramide midt i Reinefjorden.",
-  "relief": "Tindene står tett rundt Reinefjorden, med Olstinden på 675 meter midt i bildet."
+  "relief": "Tindene står tett rundt Reinefjorden, med Olstinden på 675 meter midt i bildet.",
+  "en": {
+   "blurb": "The Lofoten Wall at its sharpest. Olstinden stands like a pyramid in the middle of Reinefjorden.",
+   "relief": "The peaks crowd around Reinefjorden, with the 675-metre Olstinden in the middle of the view.",
+   "water": "Reinefjorden"
+  }
  },
  {
   "slug": "slogen",
@@ -97,7 +117,12 @@
   "snowline": 1300,
   "water": "Norangsfjorden",
   "blurb": "Dronningen i Sunnmørsalpene. 1564 meter fra fjord til spiss topp på under tre kilometer.",
-  "relief": "Slogen reiser seg 1564 meter fra Norangsfjorden ved Øye."
+  "relief": "Slogen reiser seg 1564 meter fra Norangsfjorden ved Øye.",
+  "en": {
+   "blurb": "The queen of the Sunnmøre Alps. 1,564 metres from fjord to pointed summit in under three kilometres.",
+   "relief": "Slogen rises 1,564 metres from Norangsfjorden at Øye.",
+   "water": "Norangsfjorden"
+  }
  },
  {
   "slug": "store-skagastolstind",
@@ -117,7 +142,12 @@
   "snowline": 1650,
   "water": "tjernene",
   "blurb": "Storen i Hurrungane, Norges tredje høyeste topp og landets mest alpine tindemassiv.",
-  "relief": "Storen når 2405 meter, omgitt av breer og kvasse egger."
+  "relief": "Storen når 2405 meter, omgitt av breer og kvasse egger.",
+  "en": {
+   "blurb": "Storen in Hurrungane, Norway's third-highest peak, in the country's most alpine massif.",
+   "relief": "Storen reaches 2,405 metres, surrounded by glaciers and sharp ridges.",
+   "water": "the tarns"
+  }
  },
  {
   "slug": "innerdalstarnet",
@@ -137,7 +167,12 @@
   "snowline": 1350,
   "water": "Innerdalsvatna",
   "blurb": "Pyramiden over Innerdalen, ofte kalt Norges vakreste dal.",
-  "relief": "Tårnet står 1452 meter høyt, tusen meter over vatna i dalbunnen."
+  "relief": "Tårnet står 1452 meter høyt, tusen meter over vatna i dalbunnen.",
+  "en": {
+   "blurb": "The pyramid above Innerdalen, often called Norway's most beautiful valley.",
+   "relief": "The tower stands 1,452 metres high, a thousand metres above the lakes on the valley floor.",
+   "water": "the Innerdalen lakes"
+  }
  },
  {
   "slug": "kjerag",
@@ -157,7 +192,12 @@
   "snowline": 3000,
   "water": "Lysefjorden",
   "blurb": "Tusen meter loddrett granitt ned i Lysefjorden. Kjeragbolten sitter i en sprekk øverst på kanten.",
-  "relief": "Fra platået faller veggen nesten tusen meter rett i Lysefjorden."
+  "relief": "Fra platået faller veggen nesten tusen meter rett i Lysefjorden.",
+  "en": {
+   "blurb": "A thousand metres of vertical granite down into Lysefjorden. The Kjerag boulder is wedged in a crack at the top of the edge.",
+   "relief": "From the plateau the wall drops almost a thousand metres straight into Lysefjorden.",
+   "water": "Lysefjorden"
+  }
  },
  {
   "slug": "otertind",
@@ -177,7 +217,12 @@
   "snowline": 1150,
   "water": "tjernene",
   "blurb": "Nordens Matterhorn. En kløyvd spiss over Signaldalen.",
-  "relief": "Tinden står 1356 meter høyt, over tusen meter over dalbunnen."
+  "relief": "Tinden står 1356 meter høyt, over tusen meter over dalbunnen.",
+  "en": {
+   "blurb": "The Matterhorn of the North. A cloven spire above Signaldalen.",
+   "relief": "The peak stands 1,356 metres high, more than a thousand metres above the valley floor.",
+   "water": "the tarns"
+  }
  },
  {
   "slug": "hornelen",
@@ -197,7 +242,12 @@
   "snowline": 3000,
   "water": "Frøysjøen",
   "blurb": "Europas høyeste sjøklippe. 860 meter stuper rett i Frøysjøen.",
-  "relief": "Klippen går 860 meter fra toppen og rett i sjøen."
+  "relief": "Klippen går 860 meter fra toppen og rett i sjøen.",
+  "en": {
+   "blurb": "Europe's highest sea cliff. 860 metres plunging straight into Frøysjøen.",
+   "relief": "The cliff runs 860 metres from the summit straight into the sea.",
+   "water": "Frøysjøen"
+  }
  },
  {
   "slug": "ersfjordtraversen",
@@ -217,7 +267,12 @@
   "snowline": 950,
   "water": "Ersfjorden",
   "blurb": "Tindrekka langs Ersfjorden på Kvaløya, fra Skamtinden i vest til Store Blåmann i øst.",
-  "relief": "Eggen går fra Skamtinden på 883 meter til Store Blåmann på 1044 meter, rett opp fra fjorden."
+  "relief": "Eggen går fra Skamtinden på 883 meter til Store Blåmann på 1044 meter, rett opp fra fjorden.",
+  "en": {
+   "blurb": "The row of peaks along Ersfjorden on Kvaløya, from Skamtinden in the west to Store Blåmann in the east.",
+   "relief": "The ridge runs from Skamtinden at 883 metres to Store Blåmann at 1,044 metres, straight up from the fjord.",
+   "water": "Ersfjorden"
+  }
  },
  {
   "slug": "hamperokken",
@@ -237,7 +292,12 @@
   "snowline": 1100,
   "water": "tjernene",
   "blurb": "Kvass og luftig egg øst for Tromsø, kjent fra Tromsø Skyrace.",
-  "relief": "Eggen smalner inn mot toppen på 1404 meter."
+  "relief": "Eggen smalner inn mot toppen på 1404 meter.",
+  "en": {
+   "blurb": "A sharp and airy ridge east of Tromsø, known from the Tromsø Skyrace.",
+   "relief": "The ridge narrows towards the summit at 1,404 metres.",
+   "water": "the tarns"
+  }
  },
  {
   "slug": "jiehkkevarri",
@@ -257,7 +317,12 @@
   "snowline": 1150,
   "water": "tjernene",
   "blurb": "Lyngsalpenes høyeste. En brekuppel på 1834 meter, høyest i Troms.",
-  "relief": "Brekuppelen ligger 1834 meter over havet, med stup på alle kanter."
+  "relief": "Brekuppelen ligger 1834 meter over havet, med stup på alle kanter.",
+  "en": {
+   "blurb": "The highest of the Lyngen Alps. An ice dome at 1,834 metres, the highest point in Troms.",
+   "relief": "The ice dome lies 1,834 metres above sea level, with precipices on every side.",
+   "water": "the tarns"
+  }
  },
  {
   "slug": "store-venjetind",
@@ -277,6 +342,11 @@
   "snowline": 1450,
   "water": "tjernene",
   "blurb": "Den høyeste tinden ved Romsdalen, høyere enn både Romsdalshornet og Trolltindene.",
-  "relief": "Toppen når 1852 meter, med Romsdalshornet som nabo i vest."
+  "relief": "Toppen når 1852 meter, med Romsdalshornet som nabo i vest.",
+  "en": {
+   "blurb": "The highest peak by Romsdalen, higher than both Romsdalshornet and the Trolltindene peaks.",
+   "relief": "The summit reaches 1,852 metres, with Romsdalshornet as its neighbour to the west.",
+   "water": "the tarns"
+  }
  }
 ]

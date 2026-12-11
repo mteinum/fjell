@@ -1,9 +1,18 @@
 <!doctype html>
-<html lang="nb">
+<html lang="nb" data-en>
 <head>
 <meta charset="utf-8">
+<script>(function(){var d=document,h=d.documentElement,l=null,q=/[?&]lang=(en|no|nb)/.exec(location.search);
+if(q)l=q[1]==='en'?'en':'nb';
+try{if(l)localStorage.setItem('lang',l);else l=localStorage.getItem('lang')}catch(e){}
+if(l!=='en'&&l!=='nb'){l='en';var a=navigator.languages||[navigator.language||''];
+for(var i=0;i<a.length;i++){var c=(a[i]||'').slice(0,2).toLowerCase();if(c==='nb'||c==='nn'||c==='no'){l='nb';break}if(c==='en')break}}
+h.lang=l;if(l!=='en')return;
+function sw(){var n=d.querySelectorAll('[data-en]');for(var i=0;i<n.length;i++){var at=n[i].attributes;
+for(var j=at.length-1;j>=0;j--)if(at[j].name.indexOf('data-en-')===0){var k=at[j].name.slice(8);if(k==='text')n[i].textContent=at[j].value;else n[i].setAttribute(k,at[j].value)}}}
+sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Norske fjell fra laserdata</title>
+<title data-en data-en-text="Norwegian mountains from laser data">Norske fjell fra laserdata</title>
 <meta name="description" content="14 norske fjell som 3D-modeller, bygget steg for steg fra Kartverkets laserskannede høydedata.">
 <meta property="og:title" content="Norske fjell fra laserdata">
 <meta property="og:image" content="https://fjell.teinum.no/stetind/thumb.jpg">
@@ -11,131 +20,131 @@
 <meta name="theme-color" content="#07090b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="style.css?v=a8ba625835">
+<link rel="stylesheet" href="style.css?v=bdca72436d">
 </head>
 <body class="forside">
 <main class="wrap">
   <header class="intro">
-    <h1>Norske fjell fra laserdata</h1>
+    <h1><span lang="nb">Norske fjell fra laserdata</span><span lang="en">Norwegian mountains from laser data</span></h1>
     <div class="flagg" aria-hidden="true"></div>
-    <p>14 fjell i sann målestokk, bygget fra Kartverkets laserskannede høydemodell. Hver modell starter som et flatt kart og får relieff, vegetasjon, berg, snø og vann lagt på steg for steg. Velg et fjell, og dra for å se det fra alle kanter.</p>
+    <p lang="nb">14 fjell i sann målestokk, bygget fra Kartverkets laserskannede høydemodell. Hver modell starter som et flatt kart og får relieff, vegetasjon, berg, snø og vann lagt på steg for steg. Velg et fjell, og dra for å se det fra alle kanter.</p><p lang="en">14 mountains at true scale, built from the Norwegian Mapping Authority's laser-scanned elevation model. Each model starts as a flat map and gains relief, vegetation, rock, snow and water step by step. Pick a mountain, and drag to see it from every side.</p>
   </header>
   <ul class="grid">
     <li><a class="card" href="stetind/">
-      <img src="stetind/thumb.jpg?v=dbb0ea16f1" alt="3D-modell av Stetind" width="900" height="900" loading="lazy">
+      <img src="stetind/thumb.jpg?v=dbb0ea16f1" alt="3D-modell av Stetind" data-en data-en-alt="3D model of Stetind" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Stetind</h2>
-        <p class="meta">1392 moh. · Narvik, Nordland</p>
-        <p>Norges nasjonalfjell. En obelisk av granitt rett opp fra Stefjorden.</p>
+        <p class="meta" lang="nb">1392 moh. · Narvik, Nordland</p><p class="meta" lang="en">1,392 m · Narvik, Nordland</p>
+        <p lang="nb">Norges nasjonalfjell. En obelisk av granitt rett opp fra Stefjorden.</p><p lang="en">Norway&#x27;s national mountain. A granite obelisk rising straight out of Stefjorden.</p>
       </div>
     </a></li>
     <li><a class="card" href="trollveggen/">
-      <img src="trollveggen/thumb.jpg?v=8de720b78b" alt="3D-modell av Trollveggen" width="900" height="900" loading="lazy">
+      <img src="trollveggen/thumb.jpg?v=8de720b78b" alt="3D-modell av Trollveggen" data-en data-en-alt="3D model of Trollveggen" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Trollveggen</h2>
-        <p class="meta">1788 moh. · Rauma, Møre og Romsdal</p>
-        <p>Europas høyeste loddrette fjellvegg, med Trolltindene på den ene siden av Romsdalen og Romsdalshornet på den andre.</p>
+        <p class="meta" lang="nb">1788 moh. · Rauma, Møre og Romsdal</p><p class="meta" lang="en">1,788 m · Rauma, Møre og Romsdal</p>
+        <p lang="nb">Europas høyeste loddrette fjellvegg, med Trolltindene på den ene siden av Romsdalen og Romsdalshornet på den andre.</p><p lang="en">Europe&#x27;s tallest vertical rock face, with the Trolltindene peaks on one side of Romsdalen and Romsdalshornet on the other.</p>
       </div>
     </a></li>
     <li><a class="card" href="segla/">
-      <img src="segla/thumb.jpg?v=fd12c3336a" alt="3D-modell av Segla" width="900" height="900" loading="lazy">
+      <img src="segla/thumb.jpg?v=fd12c3336a" alt="3D-modell av Segla" data-en data-en-alt="3D model of Segla" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Segla</h2>
-        <p class="meta">639 moh. · Senja, Troms</p>
-        <p>Seilet på Senja. Slak rygg på den ene siden, stup rett i havet på den andre.</p>
+        <p class="meta" lang="nb">639 moh. · Senja, Troms</p><p class="meta" lang="en">639 m · Senja, Troms</p>
+        <p lang="nb">Seilet på Senja. Slak rygg på den ene siden, stup rett i havet på den andre.</p><p lang="en">The Sail on Senja. A gentle ridge on one side, a sheer drop into the sea on the other.</p>
       </div>
     </a></li>
     <li><a class="card" href="reine/">
-      <img src="reine/thumb.jpg?v=e3e1415b10" alt="3D-modell av Reine" width="900" height="900" loading="lazy">
+      <img src="reine/thumb.jpg?v=e3e1415b10" alt="3D-modell av Reine" data-en data-en-alt="3D model of Reine" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Reine</h2>
-        <p class="meta">675 moh. · Moskenes, Lofoten</p>
-        <p>Lofotveggen på sitt spisseste. Olstinden står som en pyramide midt i Reinefjorden.</p>
+        <p class="meta" lang="nb">675 moh. · Moskenes, Lofoten</p><p class="meta" lang="en">675 m · Moskenes, Lofoten</p>
+        <p lang="nb">Lofotveggen på sitt spisseste. Olstinden står som en pyramide midt i Reinefjorden.</p><p lang="en">The Lofoten Wall at its sharpest. Olstinden stands like a pyramid in the middle of Reinefjorden.</p>
       </div>
     </a></li>
     <li><a class="card" href="slogen/">
-      <img src="slogen/thumb.jpg?v=b06fa5794f" alt="3D-modell av Slogen" width="900" height="900" loading="lazy">
+      <img src="slogen/thumb.jpg?v=b06fa5794f" alt="3D-modell av Slogen" data-en data-en-alt="3D model of Slogen" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Slogen</h2>
-        <p class="meta">1564 moh. · Ørsta, Møre og Romsdal</p>
-        <p>Dronningen i Sunnmørsalpene. 1564 meter fra fjord til spiss topp på under tre kilometer.</p>
+        <p class="meta" lang="nb">1564 moh. · Ørsta, Møre og Romsdal</p><p class="meta" lang="en">1,564 m · Ørsta, Møre og Romsdal</p>
+        <p lang="nb">Dronningen i Sunnmørsalpene. 1564 meter fra fjord til spiss topp på under tre kilometer.</p><p lang="en">The queen of the Sunnmøre Alps. 1,564 metres from fjord to pointed summit in under three kilometres.</p>
       </div>
     </a></li>
     <li><a class="card" href="store-skagastolstind/">
-      <img src="store-skagastolstind/thumb.jpg?v=74506b5c64" alt="3D-modell av Store Skagastølstind" width="900" height="900" loading="lazy">
+      <img src="store-skagastolstind/thumb.jpg?v=74506b5c64" alt="3D-modell av Store Skagastølstind" data-en data-en-alt="3D model of Store Skagastølstind" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Store Skagastølstind</h2>
-        <p class="meta">2405 moh. · Luster og Årdal, Vestland</p>
-        <p>Storen i Hurrungane, Norges tredje høyeste topp og landets mest alpine tindemassiv.</p>
+        <p class="meta" lang="nb">2405 moh. · Luster og Årdal, Vestland</p><p class="meta" lang="en">2,405 m · Luster and Årdal, Vestland</p>
+        <p lang="nb">Storen i Hurrungane, Norges tredje høyeste topp og landets mest alpine tindemassiv.</p><p lang="en">Storen in Hurrungane, Norway&#x27;s third-highest peak, in the country&#x27;s most alpine massif.</p>
       </div>
     </a></li>
     <li><a class="card" href="innerdalstarnet/">
-      <img src="innerdalstarnet/thumb.jpg?v=78a866b2f8" alt="3D-modell av Innerdalstårnet" width="900" height="900" loading="lazy">
+      <img src="innerdalstarnet/thumb.jpg?v=78a866b2f8" alt="3D-modell av Innerdalstårnet" data-en data-en-alt="3D model of Innerdalstårnet" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Innerdalstårnet</h2>
-        <p class="meta">1452 moh. · Sunndal, Møre og Romsdal</p>
-        <p>Pyramiden over Innerdalen, ofte kalt Norges vakreste dal.</p>
+        <p class="meta" lang="nb">1452 moh. · Sunndal, Møre og Romsdal</p><p class="meta" lang="en">1,452 m · Sunndal, Møre og Romsdal</p>
+        <p lang="nb">Pyramiden over Innerdalen, ofte kalt Norges vakreste dal.</p><p lang="en">The pyramid above Innerdalen, often called Norway&#x27;s most beautiful valley.</p>
       </div>
     </a></li>
     <li><a class="card" href="kjerag/">
-      <img src="kjerag/thumb.jpg?v=65ce670df0" alt="3D-modell av Kjerag" width="900" height="900" loading="lazy">
+      <img src="kjerag/thumb.jpg?v=65ce670df0" alt="3D-modell av Kjerag" data-en data-en-alt="3D model of Kjerag" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Kjerag</h2>
-        <p class="meta">1084 moh. · Sandnes, Rogaland</p>
-        <p>Tusen meter loddrett granitt ned i Lysefjorden. Kjeragbolten sitter i en sprekk øverst på kanten.</p>
+        <p class="meta" lang="nb">1084 moh. · Sandnes, Rogaland</p><p class="meta" lang="en">1,084 m · Sandnes, Rogaland</p>
+        <p lang="nb">Tusen meter loddrett granitt ned i Lysefjorden. Kjeragbolten sitter i en sprekk øverst på kanten.</p><p lang="en">A thousand metres of vertical granite down into Lysefjorden. The Kjerag boulder is wedged in a crack at the top of the edge.</p>
       </div>
     </a></li>
     <li><a class="card" href="otertind/">
-      <img src="otertind/thumb.jpg?v=b3cb80f990" alt="3D-modell av Otertind" width="900" height="900" loading="lazy">
+      <img src="otertind/thumb.jpg?v=b3cb80f990" alt="3D-modell av Otertind" data-en data-en-alt="3D model of Otertind" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Otertind</h2>
-        <p class="meta">1356 moh. · Storfjord, Troms</p>
-        <p>Nordens Matterhorn. En kløyvd spiss over Signaldalen.</p>
+        <p class="meta" lang="nb">1356 moh. · Storfjord, Troms</p><p class="meta" lang="en">1,356 m · Storfjord, Troms</p>
+        <p lang="nb">Nordens Matterhorn. En kløyvd spiss over Signaldalen.</p><p lang="en">The Matterhorn of the North. A cloven spire above Signaldalen.</p>
       </div>
     </a></li>
     <li><a class="card" href="hornelen/">
-      <img src="hornelen/thumb.jpg?v=8d13743e9a" alt="3D-modell av Hornelen" width="900" height="900" loading="lazy">
+      <img src="hornelen/thumb.jpg?v=8d13743e9a" alt="3D-modell av Hornelen" data-en data-en-alt="3D model of Hornelen" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Hornelen</h2>
-        <p class="meta">860 moh. · Bremanger, Vestland</p>
-        <p>Europas høyeste sjøklippe. 860 meter stuper rett i Frøysjøen.</p>
+        <p class="meta" lang="nb">860 moh. · Bremanger, Vestland</p><p class="meta" lang="en">860 m · Bremanger, Vestland</p>
+        <p lang="nb">Europas høyeste sjøklippe. 860 meter stuper rett i Frøysjøen.</p><p lang="en">Europe&#x27;s highest sea cliff. 860 metres plunging straight into Frøysjøen.</p>
       </div>
     </a></li>
     <li><a class="card" href="ersfjordtraversen/">
-      <img src="ersfjordtraversen/thumb.jpg?v=605e5f6ae0" alt="3D-modell av Ersfjordtraversen" width="900" height="900" loading="lazy">
+      <img src="ersfjordtraversen/thumb.jpg?v=605e5f6ae0" alt="3D-modell av Ersfjordtraversen" data-en data-en-alt="3D model of Ersfjordtraversen" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Ersfjordtraversen</h2>
-        <p class="meta">1044 moh. · Kvaløya, Tromsø</p>
-        <p>Tindrekka langs Ersfjorden på Kvaløya, fra Skamtinden i vest til Store Blåmann i øst.</p>
+        <p class="meta" lang="nb">1044 moh. · Kvaløya, Tromsø</p><p class="meta" lang="en">1,044 m · Kvaløya, Tromsø</p>
+        <p lang="nb">Tindrekka langs Ersfjorden på Kvaløya, fra Skamtinden i vest til Store Blåmann i øst.</p><p lang="en">The row of peaks along Ersfjorden on Kvaløya, from Skamtinden in the west to Store Blåmann in the east.</p>
       </div>
     </a></li>
     <li><a class="card" href="hamperokken/">
-      <img src="hamperokken/thumb.jpg?v=816ab03cf3" alt="3D-modell av Hamperokken" width="900" height="900" loading="lazy">
+      <img src="hamperokken/thumb.jpg?v=816ab03cf3" alt="3D-modell av Hamperokken" data-en data-en-alt="3D model of Hamperokken" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Hamperokken</h2>
-        <p class="meta">1404 moh. · Tromsø, Troms</p>
-        <p>Kvass og luftig egg øst for Tromsø, kjent fra Tromsø Skyrace.</p>
+        <p class="meta" lang="nb">1404 moh. · Tromsø, Troms</p><p class="meta" lang="en">1,404 m · Tromsø, Troms</p>
+        <p lang="nb">Kvass og luftig egg øst for Tromsø, kjent fra Tromsø Skyrace.</p><p lang="en">A sharp and airy ridge east of Tromsø, known from the Tromsø Skyrace.</p>
       </div>
     </a></li>
     <li><a class="card" href="jiehkkevarri/">
-      <img src="jiehkkevarri/thumb.jpg?v=ef49145f68" alt="3D-modell av Jiehkkevárri" width="900" height="900" loading="lazy">
+      <img src="jiehkkevarri/thumb.jpg?v=ef49145f68" alt="3D-modell av Jiehkkevárri" data-en data-en-alt="3D model of Jiehkkevárri" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Jiehkkevárri</h2>
-        <p class="meta">1834 moh. · Lyngen og Tromsø, Troms</p>
-        <p>Lyngsalpenes høyeste. En brekuppel på 1834 meter, høyest i Troms.</p>
+        <p class="meta" lang="nb">1834 moh. · Lyngen og Tromsø, Troms</p><p class="meta" lang="en">1,834 m · Lyngen and Tromsø, Troms</p>
+        <p lang="nb">Lyngsalpenes høyeste. En brekuppel på 1834 meter, høyest i Troms.</p><p lang="en">The highest of the Lyngen Alps. An ice dome at 1,834 metres, the highest point in Troms.</p>
       </div>
     </a></li>
     <li><a class="card" href="store-venjetind/">
-      <img src="store-venjetind/thumb.jpg?v=3dd5848d3c" alt="3D-modell av Store Venjetind" width="900" height="900" loading="lazy">
+      <img src="store-venjetind/thumb.jpg?v=3dd5848d3c" alt="3D-modell av Store Venjetind" data-en data-en-alt="3D model of Store Venjetind" width="900" height="900" loading="lazy">
       <div class="card-text">
         <h2>Store Venjetind</h2>
-        <p class="meta">1852 moh. · Rauma, Møre og Romsdal</p>
-        <p>Den høyeste tinden ved Romsdalen, høyere enn både Romsdalshornet og Trolltindene.</p>
+        <p class="meta" lang="nb">1852 moh. · Rauma, Møre og Romsdal</p><p class="meta" lang="en">1,852 m · Rauma, Møre og Romsdal</p>
+        <p lang="nb">Den høyeste tinden ved Romsdalen, høyere enn både Romsdalshornet og Trolltindene.</p><p lang="en">The highest peak by Romsdalen, higher than both Romsdalshornet and the Trolltindene peaks.</p>
       </div>
     </a></li>
   </ul>
-  <footer class="foot"><p>Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0). Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.</p>
-    <p>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></p></footer>
+  <footer class="foot"><p lang="nb">Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0). Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.</p><p lang="en">Elevation data: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0). The colours are procedural, computed from elevation and slope, and are not aerial photos.</p>
+    <p>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a> · <span lang="nb"><a href="?lang=en" hreflang="en">English</a></span><span lang="en"><a href="?lang=no" hreflang="nb">Norsk</a></span></p></footer>
 </main>
 </body>
 </html>

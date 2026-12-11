@@ -106,3 +106,6 @@
   .foot p { margin: 0; max-width: 48rem; }
   .foot a { color: inherit; }
   @media (prefers-reduced-motion: reduce) { .card img { transition: none; } }
+
+/* Språk: all tekst ligger på både norsk og engelsk; vis bare den som stemmer med <html lang>. */
+html[lang="en"] [lang="nb"], html[lang="nb"] [lang="en"] { display: none !important; }
