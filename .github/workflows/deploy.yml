@@ -1,0 +1,69 @@
+name: Publiser
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Skriptene er gyldige
+        run: |
+          bash -n deploy/deploy-cpanel.sh
+          node --check web/app.js
+          python3 -B -m py_compile tools/build.py tools/bake.py tools/fetch_terrain.py
+      - name: site/ stemmer med fjell.json og web/
+        # Teksturene bakes lokalt og sjekkes inn. Her lages bare HTML på nytt, og den skal være uendret.
+        run: |
+          python3 -B tools/build.py --pages
+          git diff --exit-code -- site || { echo "::error::site/ er ikke bygget på nytt. Kjør tools/build.py og sjekk inn."; exit 1; }
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://fjell.teinum.no/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publiser med SSH og rsync
+        env:
+          # Vert, bruker og sti er secrets, ikke variabler: da maskeres de i loggene
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USERNAME: ${{ secrets.CPANEL_USERNAME }}
+          CPANEL_PORT: ${{ secrets.CPANEL_PORT || '22' }}
+          CPANEL_DEPLOY_PATH: ${{ secrets.CPANEL_DEPLOY_PATH }}
+          CPANEL_SSH_KEY: ${{ secrets.CPANEL_SSH_KEY }}
+          CPANEL_PASSWORD: ${{ secrets.CPANEL_SSH_PASSWORD }}
+          CPANEL_SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: bash deploy/deploy-cpanel.sh --deploy
+      - name: Kontroller at siden svarer
+        run: |
+          curl -fsS --retry 3 --retry-all-errors --retry-delay 3 -o "$RUNNER_TEMP/live.html" "https://fjell.teinum.no/?deploy=${GITHUB_SHA}"
+          cmp site/index.html "$RUNNER_TEMP/live.html"
+          curl -fsS -o /dev/null -w 'app.js %{content_type}\n' https://fjell.teinum.no/app.js | tee /dev/stderr | grep -q javascript
+          for page in site/*/index.html; do
+            slug=$(basename "$(dirname "$page")")
+            curl -fsS "https://fjell.teinum.no/$slug/?deploy=${GITHUB_SHA}" | cmp - "$page"
+            v=$(grep -o '"v": *"[0-9a-f]*"' "$page" | grep -o '[0-9a-f]\{6,\}')
+            curl -fsS "https://fjell.teinum.no/$slug/terrain.png?v=$v" | cmp - "site/$slug/terrain.png"
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://fjell.teinum.no/)" = 301

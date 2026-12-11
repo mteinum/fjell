@@ -1,0 +1,40 @@
+https://x.com/monokraum/status/2130973800741159232
+
+Monokraum
+@monokraum
+·
+20h
+Translated from French
+Breakdown of the Pic d'Ossau
+
+First step, we start with a flat map and place the LIDAR data on it. We then deform the geometry to create the terrain relief.
+
+Second step, we apply different color layers based on elevation and slope. Everything is generated procedurally using a node graph in Blender.
+
+This graph has the same structure as the one I used for the desert map, which is visible a little further down the thread.
+
+Thanks for all your feedback, and feel free to leave a comment if you'd like to see more maps!
+
+
+
+---
+
+https://x.com/monokraum/status/2130612525477642364
+
+Claude x Pyrenees mountain range
+
+IGN is publishing open-data LIDAR maps of French terrain with 2m precision, it's insane!
+
+I was able to import the data and recreate the geometry in Blender: here, the Pic du Midi d'Ossau with an 8km*6km terrain.
+
+The texture is procedural, adapted from my desert project. Claude adjusted the colors to match a mountain environment.
+
+I'm this close to recreating a flight simulator in a browser
+
+
+---
+
+For budding geographers, here's the link to the IGN data:
+
+https://cartes.gouv.fr/telechargement/IGNF_MNT-LIDAR-HD
+

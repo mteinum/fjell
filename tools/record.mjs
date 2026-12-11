@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// Tar opp byggeanimasjonen i web/index.html som MP4, bilde for bilde.
+// Bruk:  node tools/record.mjs [ut.mp4] [--web site --page stetind/] [--size 1080] [--fps 30] [--hold 3]
+//        node tools/record.mjs --web site --page stetind/ --still thumb.jpg   (ett stillbilde av sluttilstanden)
+// Krever Google Chrome og ffmpeg. Ingen npm-pakker.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? Number(args.splice(i, 2)[1]) : def; };
+const SIZE = opt('size', 1080), FPS = opt('fps', 30), HOLD = opt('hold', 3), LEAD = 0.6;
+const str = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : def; };
+const webDir = path.resolve(str('web', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site')));
+const PAGE = str('page', 'stetind/'), STILL = str('still', null);
+const out = path.resolve(args[0] ?? 'fjell.mp4');
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
+
+const server = createServer(async (req, res) => {
+  try {
+    let name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '');
+    if (name === '' || name.endsWith('/')) name += 'index.html';
+    const file = path.join(webDir, name);
+    if (!file.startsWith(webDir + path.sep)) throw new Error('utenfor');
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[path.extname(name)] ?? 'application/octet-stream' }).end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const port = server.address().port;
+
+const profile = await mkdtemp(path.join(tmpdir(), 'fjell-opptak-'));
+const chrome = spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--hide-scrollbars',
+  '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${SIZE},${SIZE}`,
+  '--force-device-scale-factor=1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const wsBase = await new Promise((resolve, reject) => {
+  let buf = '';
+  chrome.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/); if (m) resolve(m[1]); });
+  chrome.on('exit', () => reject(new Error('Chrome startet ikke')));
+});
+const debugPort = new URL(wsBase).port;
+const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?http://127.0.0.1:${port}/${PAGE}`, { method: 'PUT' })).json();
+
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let seq = 0; const pending = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } };
+const send = (method, params) => { const id = ++seq; return new Promise(r => { pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); }); };
+const evaluate = async expression => {
+  const m = await send('Runtime.evaluate', { expression, returnByValue: true });
+  if (m.error || m.result.exceptionDetails) throw new Error(JSON.stringify(m.error ?? m.result.exceptionDetails));
+  return m.result.result.value;
+};
+// Vindusstørrelsen inkluderer rammer; lås selve visningsflaten til nøyaktig SIZE x SIZE.
+await send('Emulation.setDeviceMetricsOverride', { width: SIZE, height: SIZE, deviceScaleFactor: 1, mobile: false });
+
+let ffmpeg;
+try {
+  for (let i = 0; ; i++) {
+    if (await evaluate('!!(window.fjellOpptak && window.fjellOpptak.klar)').catch(() => false)) break;
+    if (i > 150) throw new Error('Siden ble ikke klar (mangler terrain.png/mask.png?)');
+    await new Promise(r => setTimeout(r, 200));
+  }
+  await evaluate(`document.querySelector('.hud').hidden = true; document.documentElement.style.overflow = 'hidden';
+    document.getElementById('gl').style.cssText = 'position:fixed;left:0;top:0;width:${SIZE}px;height:${SIZE}px'; 0`);
+  const length = await evaluate('window.fjellOpptak.lengde');
+  if (STILL) {
+    const url = await evaluate(`window.fjellOpptak.bilde(${length}, 0.1, 1.12)`);
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(path.resolve(STILL), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+    console.log(`skrev ${path.resolve(STILL)}`);
+  } else {
+  const frames = Math.round((LEAD + length + HOLD) * FPS);
+
+  ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out],
+    { stdio: ['pipe', 'inherit', 'inherit'] });
+  const done = new Promise((r, j) => ffmpeg.on('exit', c => c === 0 ? r() : j(new Error('ffmpeg feilet'))));
+
+  for (let f = 0; f < frames; f++) {
+    const time = f / FPS;
+    const url = await evaluate(`window.fjellOpptak.bilde(${time - LEAD}, ${time * 0.012})`);
+    const jpg = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+    if (!ffmpeg.stdin.write(jpg)) await new Promise(r => ffmpeg.stdin.once('drain', r));
+    if (f % 60 === 0) process.stdout.write(`\r${f}/${frames} bilder`);
+  }
+  ffmpeg.stdin.end(); await done;
+  console.log(`\rskrev ${out}  (${frames} bilder, ${(frames / FPS).toFixed(1)} s, ${SIZE}x${SIZE})`);
+  }
+} finally {
+  ws.close(); chrome.kill(); server.close();
+  await new Promise(r => setTimeout(r, 300)); await rm(profile, { recursive: true, force: true }).catch(() => {});
+}
