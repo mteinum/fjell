@@ -97,7 +97,8 @@
    "blurb": "The Lofoten Wall at its sharpest. Olstinden stands like a pyramid in the middle of Reinefjorden.",
    "relief": "The peaks crowd around Reinefjorden, with the 675-metre Olstinden in the middle of the view.",
    "water": "Reinefjorden"
-  }
+  },
+  "ride": true
  },
  {
   "slug": "slogen",

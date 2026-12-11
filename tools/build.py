@@ -101,7 +101,7 @@ def steps(m):
 
 def mountain_page(m, prev, nxt):
     w, h = m["extent"]
-    cfg = {"extent": m["extent"], "peak": m["peak"], "low": m["low"], "labels": m["labels"], "sunAz": m["sunAz"], "sunEl": m["sunEl"],
+    cfg = {"extent": m["extent"], "peak": m["peak"], "low": m["low"], "labels": m["labels"], "ride": bool(m.get("ride")), "sunAz": m["sunAz"], "sunEl": m["sunEl"],
            "treeline": m["treeline"], "snowline": m["snowline"],
            "camAz": round(math.radians(180 - m["camFrom"]) % (2 * math.pi), 3),
            "v": ver(f"site/{m['slug']}/terrain.png", f"site/{m['slug']}/mask.png"), "steps": steps(m)}
@@ -151,6 +151,7 @@ def mountain_page(m, prev, nxt):
     <div class="transport">
       <button id="play" type="button" aria-label="Pause"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
+      <button id="sitt" type="button" aria-pressed="false" hidden title="Se utsikten fra seilflyet" data-en data-en-title="See the view from the sailplane">{both('Sitt på', 'Ride along')}</button>
       <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names">{both('Navn', 'Names')}</button>
     </div>
     {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",

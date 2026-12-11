@@ -48,6 +48,7 @@ uniform vec2 uTexSize;
 uniform vec2 uExtent;
 uniform vec3 uSun;
 uniform vec3 uEye;
+uniform float uHaze;          // 1 når kameraet sitter i flyet: dis mot horisonten
 uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uLow, uTree, uSnowLine;
 uniform vec3 uShadow;         // seilflyets skygge: uv.x, uv.y, styrke
 
@@ -89,6 +90,11 @@ void main() {
   float ao = m.g, conc = m.b;
 
   vec2 w = vUV * uExtent;                    // km
+  // Sett fra seilflyet er bakken så nær at høydedataene (noen meter per punkt) blir uskarpe. Da legges det
+  // på finere, prosedyrisk struktur i farge og overflate, sterkest nær kameraet.
+  float near = uHaze * (1.0 - smoothstep(0.4, 3.2, length(uEye - vWorld)));
+  float d1 = 0.5, d2 = 0.5;
+  if (near > 0.01) { d1 = fbm(w * 170.0); d2 = noise(w * 760.0 + 5.0); }
   float n1 = fbm(w * 1.3), n2 = fbm(w * 6.0 + 9.0), n3 = fbm(w * 28.0 + 3.0);
   float streak = fbm(vec2(w.x * 30.0 + w.y * 6.0, h * 0.02));
 
@@ -103,7 +109,7 @@ void main() {
   col = mix(col, mapCol, uMap);
 
   // Vegetasjon etter høyde: bjørkeskog, lynghei, snaufjell
-  float e = h + (n1 - 0.5) * 220.0 + (n2 - 0.5) * 90.0;
+  float e = h + (n1 - 0.5) * 220.0 + (n2 - 0.5) * 90.0 + near * (d1 - 0.5) * 70.0;
   vec3 forest = mix(vec3(0.085, 0.16, 0.06), vec3(0.15, 0.24, 0.085), n3);
   vec3 heath  = mix(vec3(0.22, 0.27, 0.10), vec3(0.34, 0.34, 0.14), n2);
   vec3 alpine = mix(vec3(0.31, 0.31, 0.20), vec3(0.38, 0.36, 0.27), n3);
@@ -113,7 +119,9 @@ void main() {
   col = mix(col, veg, revealSoft(uVeg, n2) * (1.0 - water));
 
   // Granitt der det er bratt eller høyt; mørke renner i stupene
-  float rockAmt = smoothstep(0.20, 0.40, slope + (n2 - 0.5) * 0.16 + smoothstep(uTree + 375.0, uTree + 925.0, e) * 0.22);
+  // På nært hold brytes grensen mellom berg og gress opp av fin støy og gjøres skarpere
+  float rockX = slope + (n2 - 0.5) * 0.16 + smoothstep(uTree + 375.0, uTree + 925.0, e) * 0.22 + near * ((d1 - 0.5) * 0.20 + (d2 - 0.5) * 0.08);
+  float rockAmt = mix(smoothstep(0.20, 0.40, rockX), smoothstep(0.27, 0.33, rockX), near);
   vec3 rock = mix(vec3(0.36, 0.35, 0.34), vec3(0.50, 0.48, 0.45), n3);
   rock = mix(rock, vec3(0.23, 0.225, 0.235), smoothstep(0.45, 0.8, slope) * (0.35 + 0.65 * streak));
   rock *= 0.85 + 0.3 * n2;
@@ -131,6 +139,13 @@ void main() {
   float snow = smoothstep(uSnowLine - 45.0, uSnowLine + 45.0, snowLine) * (1.0 - smoothstep(0.34, 0.60, slope));
   col = mix(col, vec3(0.90, 0.94, 1.0), snow * reveal(uSnow, n2) * (1.0 - water));
 
+  if (near > 0.01) {
+    float land = near * (1.0 - water);
+    float gx = fbm((w + vec2(0.0015, 0.0)) * 170.0) - d1, gz = fbm((w + vec2(0.0, 0.0015)) * 170.0) - d1;
+    n = normalize(n + vec3(-gx, 0.0, -gz) * 2.4 * land);
+    col *= 1.0 + land * ((d1 - 0.5) * 0.60 + (d2 - 0.5) * 0.40);
+  }
+
   // Lys
   float sunVis = mix(1.0, c.y, smoothstep(0.0, 0.6, uDisp));
   float ndl = max(dot(n, uSun), 0.0);
@@ -145,6 +160,7 @@ void main() {
   if (wk > 0.001) {
     vec3 v = normalize(uEye - vWorld);
     vec2 rip = vec2(noise(w * 90.0 + 3.0), noise(w * 90.0 + 41.0)) - 0.5;
+    rip = mix(rip, rip * 0.4 + (vec2(noise(w * 640.0 + 7.0), noise(w * 640.0 + 19.0)) - 0.5) * 0.9, near);   // finere krusninger på nært hold
     vec3 wn = normalize(vec3(rip.x * 0.10, 1.0, rip.y * 0.10));
     float fres = pow(1.0 - max(dot(wn, v), 0.0), 4.0);
     vec3 deep = mix(vec3(0.012, 0.050, 0.070), vec3(0.03, 0.11, 0.12), smoothstep(0.0, 1.0, n1));
@@ -157,7 +173,9 @@ void main() {
   float gsh = uShadow.z * sunVis * (1.0 - smoothstep(0.004, 0.017, length((vUV - uShadow.xy) * uExtent) / uExtent.x));
   lit *= 1.0 - 0.55 * gsh;
 
-  outColor = vec4(pow(aces(lit * 0.80), vec3(1.0 / 2.2)), 1.0);
+  vec3 shown = pow(aces(lit * 0.80), vec3(1.0 / 2.2));
+  float haze = uHaze * (1.0 - exp(-length(uEye - vWorld) * 0.085));
+  outColor = vec4(mix(shown, vec3(0.66, 0.76, 0.84), haze), 1.0);
 }`;
 
 // ---------- Små matriser ----------
@@ -165,9 +183,10 @@ function perspective(fovy, aspect, near, far) {
   const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
   return [f / aspect,0,0,0, 0,f,0,0, 0,0,(far + near) * nf,-1, 0,0,2 * far * near * nf,0];
 }
-function lookAt(e, c) {
+function lookAt(e, c, up) {
   let z = [e[0]-c[0], e[1]-c[1], e[2]-c[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
-  let x = [z[2], 0, -z[0]]; l = Math.hypot(...x); x = x.map(v => v / l);       // opp = +y
+  let x = up ? [up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]] : [z[2], 0, -z[0]];   // opp = +y om ikke annet er gitt
+  l = Math.hypot(...x); x = x.map(v => v / l);
   const y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
   const d = a => -(a[0]*e[0] + a[1]*e[1] + a[2]*e[2]);
   return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, d(x),d(y),d(z),1];
@@ -201,7 +220,7 @@ try {
 } catch (err) { console.error(err); fail(EN ? 'Could not start the graphics on this device.' : 'Kunne ikke starte grafikken på denne enheten.'); return; }
 gl.useProgram(prog);
 const U = {};
-for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow'])
+for (const n of ['uTerrain','uMask','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'])
   U[n] = gl.getUniformLocation(prog, n);
 
 // Rutenett: én vertex per 10 m, løftes i vertex-shaderen
@@ -270,7 +289,10 @@ function draw() {
   const wpx = Math.round(canvas.clientWidth * dpr), hpx = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== wpx || canvas.height !== hpx) { canvas.width = wpx; canvas.height = hpx; }
   gl.viewport(0, 0, wpx, hpx);
-  gl.clearColor(0.027, 0.035, 0.043, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const gs = gliderState();
+  const inside = riding && gs && !capturing;                  // kameraet sitter i seilflyet
+  if (riding && !gs) setRiding(false);                         // flyet er borte (tidslinja er flyttet tilbake)
+  gl.clearColor(...(inside ? SKY : [0.027, 0.035, 0.043]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
 
   const aspect = wpx / hpx;
@@ -280,16 +302,26 @@ function draw() {
   const d = dolly * cam.dist * Math.pow(fit, 0.85), az = cam.az + cam.drift;
   const off = capturing ? 0 : diag * 0.12;                  // i opptak: midtstilt, uten plass til kontroller
   const target = [Math.sin(az) * off, capturing ? 0.15 : 0.3, Math.cos(az) * off];   // litt foran midten, så modellen står over kontrollene
-  const eye = [target[0] + d * Math.cos(cam.el) * Math.sin(az), target[1] + d * Math.sin(cam.el), target[2] + d * Math.cos(cam.el) * Math.cos(az)];
-  const vp = mul(perspective(30 * Math.PI / 180, aspect, 0.1, 80), lookAt(eye, target));
+  let eye = [target[0] + d * Math.cos(cam.el) * Math.sin(az), target[1] + d * Math.sin(cam.el), target[2] + d * Math.cos(cam.el) * Math.cos(az)];
+  let vp = mul(perspective(30 * Math.PI / 180, aspect, 0.1, 80), lookAt(eye, target));
+  if (inside) {
+    // Fra cockpit: se framover langs flyretningen, litt ned og litt inn mot midten av kartet, og kreng med flyet.
+    const { p, f, u, r } = gs;
+    const inward = (-p[0] * r[0] - p[2] * r[2]) > 0 ? 1 : -1;
+    const yaw = ride.yaw + 0.30 * inward, pitch = ride.pitch;
+    const cy = Math.cos(yaw) * Math.cos(pitch), sy = Math.sin(yaw) * Math.cos(pitch), sp = Math.sin(pitch);
+    const dir = [f[0] * cy + r[0] * sy + u[0] * sp, f[1] * cy + r[1] * sy + u[1] * sp, f[2] * cy + r[2] * sy + u[2] * sp];
+    eye = [p[0] + u[0] * 0.01, p[1] + u[1] * 0.01, p[2] + u[2] * 0.01];
+    vp = mul(perspective((aspect < 1 ? 82 : 62) * Math.PI / 180, aspect, 0.004, 80), lookAt(eye, [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]], [u[0] * 0.45, u[1] * 0.45 + 0.55, u[2] * 0.45]));   // halv krengning: nok til å kjenne svingen
+  }
 
   if (capturing && captureShift) for (let c = 0; c < 4; c++) vp[c * 4 + 1] -= captureShift * vp[c * 4 + 3];
   placeLabels(vp, eye, ss(4.2, 9.2, t));
-  const gs = gliderState();
   gl.useProgram(prog); gl.bindVertexArray(terrainVAO);
   gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
   gl.uniformMatrix4fv(U.uViewProj, false, vp);
   gl.uniform3fv(U.uEye, eye);
+  gl.uniform1f(U.uHaze, inside ? 1 : 0);
   gl.uniform1f(U.uMap, ss(0.9, 2.2, t) * (1 - ss(5.8, 8.6, t)));
   gl.uniform1f(U.uDisp, ss(3.4, 9.2, t));
   gl.uniform1f(U.uVeg, ss(8.4, 13.8, t));
@@ -297,7 +329,7 @@ function draw() {
   gl.uniform1f(U.uSnow, ss(16.8, 18.8, t));
   gl.uniform1f(U.uWater, ss(17.2, 19.4, t));
   gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
-  if (gs) {
+  if (gs && !inside) {
     gl.useProgram(glider.prog); gl.bindVertexArray(glider.vao);
     gl.uniformMatrix4fv(glider.U.vp, false, vp); gl.uniformMatrix4fv(glider.U.model, false, gs.model); gl.uniform3fv(glider.U.sun, SUN);
     gl.drawArrays(gl.TRIANGLES, 0, glider.count);
@@ -463,7 +495,26 @@ function gliderState() {
     if (g < 0) break;
     if (y * 1000 <= g) { shadow = [x / FJELL.extent[0] + 0.5, z / FJELL.extent[1] + 0.5, ss(0, 1.4, glider.t)]; break; }
   }
-  return { model, shadow };
+  return { model, shadow, p, f, u, r };
+}
+
+// ---------- Sitt på i seilflyet ----------
+const SKY = [0.66, 0.76, 0.84];
+const ride = { yaw: 0, pitch: -0.30 };
+let riding = false;
+const rideBtn = document.getElementById('sitt');
+function setRiding(on) {
+  riding = on; ride.yaw = 0; ride.pitch = -0.30;
+  if (rideBtn) rideBtn.setAttribute('aria-pressed', on);
+  document.documentElement.classList.toggle('flyr', on);
+}
+if (rideBtn && FJELL.ride && glider.ok && !reduced) {
+  rideBtn.hidden = false;
+  rideBtn.addEventListener('click', () => {
+    if (!riding && t < T_END) { t = T_END; setPlaying(false); syncUI(); }   // flyet kommer først når fjellet er ferdig
+    setRiding(!riding);
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && riding) setRiding(false); });
 }
 
 // ---------- Navn på vann ----------
@@ -553,7 +604,9 @@ canvas.addEventListener('pointermove', e => {
     if (pinch > 0 && d > 0) zoom(pinch / d);
     pinch = d; return;
   }
-  cam.az -= (e.clientX - px) * 0.005; cam.el = Math.min(1.5, Math.max(0.12, cam.el + (e.clientY - py) * 0.004));
+  if (riding) {          // i flyet: dra for å se deg rundt
+    ride.yaw = Math.max(-2.4, Math.min(2.4, ride.yaw - (e.clientX - px) * 0.004)); ride.pitch = Math.max(-1.2, Math.min(0.5, ride.pitch + (e.clientY - py) * 0.004));
+  } else { cam.az -= (e.clientX - px) * 0.005; cam.el = Math.min(1.5, Math.max(0.12, cam.el + (e.clientY - py) * 0.004)); }
   px = e.clientX; py = e.clientY;
 });
 const endDrag = e => {
