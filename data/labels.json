@@ -1,0 +1,383 @@
+{
+ "stetind": [
+  {
+   "n": "Koppvatnet",
+   "x": 1.882,
+   "z": -0.218,
+   "h": 381
+  },
+  {
+   "n": "Koppvatnet, Litle",
+   "x": 3.81,
+   "z": 1.07,
+   "h": 323
+  },
+  {
+   "n": "Svartvatnet",
+   "x": -0.154,
+   "z": 1.178,
+   "h": 727
+  }
+ ],
+ "trollveggen": [
+  {
+   "n": "Svartevatnet",
+   "x": 4.762,
+   "z": 0.842,
+   "h": 1080
+  },
+  {
+   "n": "Olaskarsvatnet",
+   "x": 3.222,
+   "z": 0.208,
+   "h": 1126
+  },
+  {
+   "n": "Venjesdalsvatnet",
+   "x": 3.212,
+   "z": -3.038,
+   "h": 528
+  },
+  {
+   "n": "Stigbotnvatnet",
+   "x": -2.478,
+   "z": 3.202,
+   "h": 982
+  }
+ ],
+ "segla": [
+  {
+   "n": "Storevatnet",
+   "x": 1.046,
+   "z": 1.07,
+   "h": 118
+  }
+ ],
+ "reine": [
+  {
+   "n": "Tennesvatnet",
+   "x": -3.222,
+   "z": 1.254,
+   "h": 234
+  },
+  {
+   "n": "Fjerddalsvatnet",
+   "x": -3.25,
+   "z": 2.622,
+   "h": 221
+  },
+  {
+   "n": "Festhælvatnet",
+   "x": 0.874,
+   "z": -2.874,
+   "h": 3
+  },
+  {
+   "n": "Austerdalsvatnet",
+   "x": -1.49,
+   "z": 1.93,
+   "h": 228
+  },
+  {
+   "n": "Reinevatnet",
+   "x": -0.294,
+   "z": 1.318,
+   "h": 66
+  },
+  {
+   "n": "Hamnøyvatnet",
+   "x": 3.39,
+   "z": -2.042,
+   "h": 43
+  }
+ ],
+ "slogen": [
+  {
+   "n": "Isavatnet",
+   "x": 0.626,
+   "z": -0.782,
+   "h": 874
+  },
+  {
+   "n": "Storevatnet",
+   "x": -0.882,
+   "z": -1.378,
+   "h": 735
+  }
+ ],
+ "store-skagastolstind": [
+  {
+   "n": "Skagastølsvatnet",
+   "x": -1.574,
+   "z": -1.178,
+   "h": 1368
+  },
+  {
+   "n": "Heimste Skagastølsvatnet",
+   "x": -1.498,
+   "z": -2.082,
+   "h": 1334
+  }
+ ],
+ "innerdalstarnet": [
+  {
+   "n": "Storvatnet",
+   "x": -1.134,
+   "z": 0.586,
+   "h": 731
+  },
+  {
+   "n": "Innerdalsvatna",
+   "x": -1.582,
+   "z": -2.154,
+   "h": 394
+  },
+  {
+   "n": "Langvatnet",
+   "x": 3.758,
+   "z": -0.534,
+   "h": 1079
+  },
+  {
+   "n": "Renndalsvatnet",
+   "x": 2.618,
+   "z": -1.902,
+   "h": 883
+  },
+  {
+   "n": "Litle Innerdalsvatnet",
+   "x": -0.474,
+   "z": -1.746,
+   "h": 399
+  }
+ ],
+ "kjerag": [
+  {
+   "n": "Låtervikvatnet",
+   "x": -1.31,
+   "z": 2.626,
+   "h": 875
+  },
+  {
+   "n": "Fyljesdalsvatnet",
+   "x": -0.974,
+   "z": -2.794,
+   "h": 454
+  },
+  {
+   "n": "Akslaråtjørna",
+   "x": 3.254,
+   "z": 2.798,
+   "h": 943
+  },
+  {
+   "n": "Storatjørna",
+   "x": 1.146,
+   "z": -2.398,
+   "h": 628
+  },
+  {
+   "n": "Tjørnastølstjørna",
+   "x": 2.642,
+   "z": -2.774,
+   "h": 555
+  }
+ ],
+ "otertind": [],
+ "hornelen": [
+  {
+   "n": "Djupeskarvatnet",
+   "x": -0.584,
+   "z": 1.298,
+   "h": 296
+  },
+  {
+   "n": "Svartevatnet",
+   "x": -2.87,
+   "z": 0.256,
+   "h": 576
+  }
+ ],
+ "ersfjordtraversen": [
+  {
+   "n": "Storvatnet",
+   "x": -2.109,
+   "z": -3.474,
+   "h": 36
+  },
+  {
+   "n": "Orvatnet",
+   "x": 3.715,
+   "z": -2.993,
+   "h": 378
+  },
+  {
+   "n": "Sandholmvatnet",
+   "x": -1.654,
+   "z": 3.539,
+   "h": 325
+  },
+  {
+   "n": "Gammelgårdsvatnet",
+   "x": 0.224,
+   "z": 3.656,
+   "h": 483
+  },
+  {
+   "n": "Blåmannsvikvatnet",
+   "x": 3.383,
+   "z": -0.881,
+   "h": 274
+  },
+  {
+   "n": "Eliasgamvatnet",
+   "x": 3.708,
+   "z": 4.339,
+   "h": 443
+  }
+ ],
+ "hamperokken": [
+  {
+   "n": "Litleskarvatnet",
+   "x": -1.53,
+   "z": 0.118,
+   "h": 612
+  },
+  {
+   "n": "Tepphaugdalvatnet",
+   "x": 1.47,
+   "z": -1.03,
+   "h": 552
+  }
+ ],
+ "jiehkkevarri": [
+  {
+   "n": "Fugldalsvatnet",
+   "x": -2.931,
+   "z": -2.355,
+   "h": 359
+  },
+  {
+   "n": "Bredalsvatnet",
+   "x": 5.685,
+   "z": -2.061,
+   "h": 744
+  },
+  {
+   "n": "Førstevatnet",
+   "x": 4.299,
+   "z": 2.205,
+   "h": 447
+  }
+ ],
+ "store-venjetind": [
+  {
+   "n": "Svartevatnet",
+   "x": 0.286,
+   "z": 2.65,
+   "h": 1080
+  },
+  {
+   "n": "Middagsfjellvatnet",
+   "x": 3.886,
+   "z": 1.814,
+   "h": 930
+  },
+  {
+   "n": "Olaskarsvatnet",
+   "x": -1.534,
+   "z": 1.974,
+   "h": 1126
+  },
+  {
+   "n": "Venjesdalsvatnet",
+   "x": -1.542,
+   "z": -1.27,
+   "h": 528
+  },
+  {
+   "n": "Hurrungsvatnet",
+   "x": 0.482,
+   "z": -1.338,
+   "h": 894
+  }
+ ],
+ "sorvaer": [
+  {
+   "n": "Andottvatnet",
+   "x": -0.09,
+   "z": 2.906,
+   "h": 41
+  },
+  {
+   "n": "Fossbakkvatna",
+   "x": 1.074,
+   "z": 0.098,
+   "h": 64
+  },
+  {
+   "n": "Sandfjordvatnet",
+   "x": 3.066,
+   "z": 0.09,
+   "h": 13
+  },
+  {
+   "n": "Årvikvatna",
+   "x": 1.926,
+   "z": 1.402,
+   "h": 46
+  }
+ ],
+ "falketind": [
+  {
+   "n": "Koldedalsvatnet",
+   "x": 2.536,
+   "z": 1.064,
+   "h": 1178
+  },
+  {
+   "n": "Uradalsvatnet",
+   "x": 2.618,
+   "z": -1.882,
+   "h": 1316
+  },
+  {
+   "n": "Andrevatnet",
+   "x": -1.148,
+   "z": 0.748,
+   "h": 1229
+  },
+  {
+   "n": "Fyrstevatnet",
+   "x": -2.516,
+   "z": 0.73,
+   "h": 1159
+  }
+ ],
+ "rondslottet": [
+  {
+   "n": "Rondvatnet",
+   "x": -1.738,
+   "z": 1.148,
+   "h": 1165
+  },
+  {
+   "n": "Bergedalstjørnin",
+   "x": -1.092,
+   "z": -3.412,
+   "h": 1230
+  },
+  {
+   "n": "Fremre Illmanntjønne",
+   "x": -1.048,
+   "z": 3.208,
+   "h": 1220
+  },
+  {
+   "n": "Illmanntjørnin",
+   "x": 1.412,
+   "z": 3.532,
+   "h": 1277
+  }
+ ]
+}

@@ -148,6 +148,7 @@ def main():
     # NVEs innsjødatabase har omrisset av alle innsjøer, også dem som ikke er flate i høydemodellen.
     # Omrisset er grovt, så det brukes sammen med høyden: alt innenfor omrisset som ikke stikker opp, og
     # en smal sone utenfor som ligger ved vannspeilet. Vannspeilet er medianhøyden innenfor omrisset.
+    labels = []
     if not a.no_nve:
         for navn, m in nve_lakes(a.data, a.name, h.shape, a.res):
             lv = float(np.median(h[m]))
@@ -157,6 +158,13 @@ def main():
             cand = (m & (h <= lv + 4.0)) | (near_m & (np.abs(h - lv) <= 1.0))
             level = np.where(cand & ~grown, lv, level); grown |= cand
             print(f"innsjø (NVE) {navn}: {lv:.1f} moh., {cand.sum() * a.res * a.res / 1e6:.2f} km²")
+            if navn != "uten navn":
+                # Navnelappen settes på det punktet i vannet som ligger nærmest tyngdepunktet
+                ys, xs = np.nonzero(m)
+                k = int(np.argmin((ys - ys.mean()) ** 2 + (xs - xs.mean()) ** 2))
+                H, W = h.shape
+                labels.append({"n": navn, "x": round((xs[k] + 0.5 - W / 2) * a.res / 1000, 3), "z": round((ys[k] + 0.5 - H / 2) * a.res / 1000, 3),
+                               "h": round(lv), "a": round(float(m.sum()) * a.res * a.res / 1e6, 3)})
     # Tett igjen feil i dataene midt i vannet (grøfter og hakk under vannspeilet), og gjør vannet helt
     # flatt, så det ikke står igjen kanter i geometrien.
     R = 60
@@ -199,6 +207,7 @@ def main():
     mask = Image.fromarray(np.dstack([u8(water), u8(ao), u8(conc)]), "RGB")
     mask.resize((h.shape[1] // 2, h.shape[0] // 2), Image.LANCZOS).save(f"{a.out}/mask.png", optimize=True)
     print(f"skrev {a.out}/terrain.png og mask.png  ({h.shape[1]}x{h.shape[0]}, maks {h.max():.0f} m)")
+    print("LABELS=" + json.dumps(labels, ensure_ascii=False))
     print(f"LOW={max(0, int(h.min()))} PEAK={h.max():.0f}")
 
 

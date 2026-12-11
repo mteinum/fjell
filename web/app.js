@@ -284,6 +284,7 @@ function draw() {
   const vp = mul(perspective(30 * Math.PI / 180, aspect, 0.1, 80), lookAt(eye, target));
 
   if (capturing && captureShift) for (let c = 0; c < 4; c++) vp[c * 4 + 1] -= captureShift * vp[c * 4 + 3];
+  placeLabels(vp, eye, ss(4.2, 9.2, t));
   const gs = gliderState();
   gl.useProgram(prog); gl.bindVertexArray(terrainVAO);
   gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
@@ -463,6 +464,48 @@ function gliderState() {
     if (y * 1000 <= g) { shadow = [x / FJELL.extent[0] + 0.5, z / FJELL.extent[1] + 0.5, ss(0, 1.4, glider.t)]; break; }
   }
   return { model, shadow };
+}
+
+// ---------- Navn på vann ----------
+// Små navnelapper på de største innsjøene (navn og plassering fra NVE), så modellen kan sammenlignes
+// med et kart. De kommer fram sammen med vannet, og skjules når vannet ligger bak en fjellrygg.
+const labelBox = document.createElement('div'); labelBox.className = 'vann'; labelBox.setAttribute('aria-hidden', 'true');
+canvas.after(labelBox);
+const labels = (FJELL.labels || []).map(l => {
+  const el = document.createElement('span'); el.textContent = l.n; labelBox.appendChild(el);
+  return { el, p: [l.x, l.h / 1000, l.z], shown: -1 };
+});
+// Av som standard; valget huskes i nettleseren, så det følger med fra fjell til fjell.
+let showNames = false;
+try { showNames = localStorage.getItem('navn') === '1'; } catch (err) { /* uten lagring: av */ }
+const nameBtn = document.getElementById('navn');
+if (nameBtn && labels.length) {
+  nameBtn.hidden = false; nameBtn.setAttribute('aria-pressed', showNames);
+  nameBtn.addEventListener('click', () => {
+    showNames = !showNames; nameBtn.setAttribute('aria-pressed', showNames);
+    try { localStorage.setItem('navn', showNames ? '1' : '0'); } catch (err) { /* valget gjelder bare denne siden */ }
+  });
+}
+function placeLabels(vp, eye, disp) {
+  const fade = capturing || !showNames ? 0 : ss(17.6, 19.4, t), w = canvas.clientWidth, h = canvas.clientHeight;
+  for (const L of labels) {
+    let o = fade;
+    const x = L.p[0], y = L.p[1] * disp + 0.004, z = L.p[2];
+    const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+    if (o > 0 && cw > 0.1) {
+      const sx = ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / cw * 0.5 + 0.5) * w;
+      const sy = (0.5 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / cw * 0.5) * h;
+      // Sikt fra kamera til vannet: er terrenget høyere enn siktlinja underveis, ligger vannet skjult
+      if (glider.heights) for (let k = 1; k < 40; k++) {
+        const f = k / 40, gx = x + (eye[0] - x) * f, gz = z + (eye[2] - z) * f, g = groundAt(gx, gz);
+        if (g < 0) break;
+        if (g > (y + (eye[1] - y) * f) * 1000 + 25) { o = 0; break; }
+      }
+      if (o > 0) L.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-50%)';
+    } else o = 0;
+    const q = Math.round(o * 20) / 20;
+    if (q !== L.shown) { L.el.style.opacity = q; L.shown = q; }
+  }
 }
 
 // ---------- Kontroller ----------

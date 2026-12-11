@@ -101,7 +101,7 @@ def steps(m):
 
 def mountain_page(m, prev, nxt):
     w, h = m["extent"]
-    cfg = {"extent": m["extent"], "peak": m["peak"], "low": m["low"], "sunAz": m["sunAz"], "sunEl": m["sunEl"],
+    cfg = {"extent": m["extent"], "peak": m["peak"], "low": m["low"], "labels": m["labels"], "sunAz": m["sunAz"], "sunEl": m["sunEl"],
            "treeline": m["treeline"], "snowline": m["snowline"],
            "camAz": round(math.radians(180 - m["camFrom"]) % (2 * math.pi), 3),
            "v": ver(f"site/{m['slug']}/terrain.png", f"site/{m['slug']}/mask.png"), "steps": steps(m)}
@@ -151,6 +151,7 @@ def mountain_page(m, prev, nxt):
     <div class="transport">
       <button id="play" type="button" aria-label="Pause"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
+      <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names">{both('Navn', 'Names')}</button>
     </div>
     {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",
           f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
@@ -223,6 +224,8 @@ def main():
     peaks = json.load(open(peaks_file)) if os.path.exists(peaks_file) else {}
     lows_file = os.path.join(ROOT, "data", "lows.json")
     lows = json.load(open(lows_file)) if os.path.exists(lows_file) else {}
+    labels_file = os.path.join(ROOT, "data", "labels.json")
+    labels = json.load(open(labels_file)) if os.path.exists(labels_file) else {}
 
     for m in ms:
         slug, out = m["slug"], f"site/{m['slug']}"
@@ -249,8 +252,16 @@ def main():
             peaks[slug] = int(re.search(r"PEAK=(\d+)", o).group(1))
             lows[slug] = int(re.search(r"LOW=(\d+)", o).group(1))
             json.dump(lows, open(lows_file, "w"), indent=1)
+            # Navn på de største vannene (fra NVE), til diskrete navnelapper i modellen
+            best = {}
+            for lab in json.loads(re.search(r"LABELS=(.*)", o).group(1)):
+                if lab["a"] >= 0.02 and lab["a"] > best.get(lab["n"], {"a": 0})["a"]:
+                    best[lab["n"]] = lab
+            labels[slug] = [{k: lab[k] for k in "nxzh"} for lab in sorted(best.values(), key=lambda v: -v["a"])[:8]]
+            json.dump(labels, open(labels_file, "w"), ensure_ascii=False, indent=1)
             json.dump(peaks, open(peaks_file, "w"), indent=1)
         m["peak"] = peaks.get(slug, m["height"])
+        m["labels"] = labels.get(slug, [])
         m["low"] = lows.get(slug, 0)   # laveste punkt i utsnittet: bunnen av gråtoneskalaen i steg 2
 
     for f in ("app.js", "style.css"):

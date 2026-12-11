@@ -76,6 +76,12 @@
   }
   #play svg { width: 0.875rem; height: 0.875rem; fill: currentColor; }
   #scrub { flex: 1; min-width: 0; accent-color: var(--fjord); height: 1.5rem; }
+  #navn {
+    flex: none; font: 500 0.75rem/1 var(--body); color: var(--lichen); cursor: pointer;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 0.45rem 0.6rem;
+  }
+  #navn:hover { color: var(--granite); border-color: var(--lichen); }
+  #navn[aria-pressed="true"] { color: var(--fjord); border-color: var(--fjord); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--fjord); outline-offset: 2px; }
 
   .credit { margin: 0; font-family: var(--mono); font-size: 0.6875rem; color: var(--lichen); }
@@ -98,6 +104,13 @@
     .build { gap: 0.6rem; }
     .credit .ekstra { display: none; }
     .credit .kort { display: inline; }
+  }
+  /* Navn på vann: små og dempet, i kursiv slik kart skriver vannavn */
+  .vann { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .vann span {
+    position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.35s; white-space: nowrap; will-change: transform;
+    font: italic 400 0.6875rem/1 var(--body); letter-spacing: 0.03em; color: rgba(226, 240, 243, 0.82);
+    text-shadow: 0 0 3px rgba(7, 30, 40, 0.9), 0 1px 6px rgba(7, 30, 40, 0.7);
   }
   #status { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 0.8125rem; color: var(--lichen); pointer-events: none; text-align: center; padding: 1rem; }
 
