@@ -929,12 +929,23 @@ function adapt(ms) {
   pace.times = [];
   if (median > 26 && quality[mode] > 0.6) { quality[mode] = Math.max(0.6, quality[mode] * 0.82); pace.skip = 30; }   // under ca. 40 bilder i sekundet
 }
+// Måler: legg ?fps til adressen for å se bilder per sekund, tegnet oppløsning og kvalitetsnivå.
+const meter = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fps' })) : null;
+const tally = { frames: 0, since: 0, worst: 0 };
+function showPace(now, ms) {
+  tally.frames++; tally.worst = Math.max(tally.worst, ms);
+  if (now - tally.since < 500) return;
+  const fps = tally.frames * 1000 / (now - tally.since);
+  meter.textContent = `${fps.toFixed(0)} fps · tregeste ${tally.worst.toFixed(0)} ms · ${canvas.width}×${canvas.height} · ${Math.round(quality[riding ? 'fly' : 'map'] * 100)} %`;
+  tally.frames = 0; tally.since = now; tally.worst = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = now - last;
   const dt = Math.min(0.05, elapsed / 1000 || 0); last = now;
   if (!ready || capturing) return;
   adapt(elapsed);
+  if (meter) showPace(now, elapsed);
   if (daylightSelect && riding) {
     const target = daylightModes[daylightSelect.value];
     daylightPosition += Math.sign(target-daylightPosition)*Math.min(Math.abs(target-daylightPosition), dt*.85);

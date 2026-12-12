@@ -301,3 +301,10 @@ html:not(.har-lyd) #sound { display: none; }
 @media(max-width: 360px) {
   #flight-tools #seasons button { padding-inline: .55rem; }
 }
+
+/* Måler for bilder per sekund, vises med ?fps i adressen */
+.fps {
+  position: fixed; z-index: 5; left: max(16px, env(safe-area-inset-left, 0px)); top: 50%; pointer-events: none;
+  font: 500 .6875rem/1 var(--mono); color: #d0f782; background: #10181ddd; border: 1px solid #ffffff42; border-radius: 2px; padding: .4rem .5rem;
+  font-variant-numeric: tabular-nums;
+}
