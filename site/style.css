@@ -262,7 +262,7 @@ html:not(.har-lyd) #sound { display: none; }
 }
 @media(min-width: 620px) and (max-width: 800px) {
   #views button { padding-inline: .65rem; font-size: .8rem; }
-  #flight-tools #seasons small:not(:empty) { margin-top: .6rem; width: max-content; }
+  #flight-tools #seasons small:not(:empty) { margin-top: .6rem; position: absolute; width: max-content; }
 }
 @media(max-width: 619px) {
   html.flyr #flight-tools { grid-template-columns: auto auto; justify-content: center; gap: .45rem; }
@@ -273,4 +273,31 @@ html:not(.har-lyd) #sound { display: none; }
     position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content;
     max-width: 100%; text-align: center;
   }
+}
+
+/* Stetind – lys gjennom dagen */
+.sunlight {
+  display: flex; align-items: center; padding-inline: .7rem .35rem;
+  color: #ffda92; border-right: 1px solid #ffffff36;
+}
+#sunlight {
+  font: 500 .85rem var(--body); border: 0; cursor: pointer;
+  background: transparent; color: white; padding: .45rem .2rem;
+}
+#sunlight:focus-visible { outline: 2px solid var(--fjord); }
+#sunlight option { background: #10181d; }
+@media(max-width: 1040px) {
+  #flight-audio:has(.sunlight) button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media(max-width: 900px) {
+  .sunlight { padding-inline: .3rem; }
+  #sunlight { font-size: .75rem; }
+}
+@media(max-width: 740px) and (min-width: 620px), (max-width: 380px) {
+  .sunlight { position: relative; width: 2.3rem; padding: 0; justify-content: center; }
+  #sunlight { position: absolute; inset: 0; width: 100%; opacity: 0; }
+  .sunlight:focus-within { outline: 2px solid var(--fjord); }
+}
+@media(max-width: 360px) {
+  #flight-tools #seasons button { padding-inline: .55rem; }
 }

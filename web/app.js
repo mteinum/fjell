@@ -12,9 +12,20 @@ const T_END = 20.5;
 // Begge modellene får samme lys og dis i overlappsonen.
 const DISTANCE = `
 uniform sampler2D uFarMap;
-uniform bool uFarPass, uExtended;
+uniform bool uFarPass, uExtended, uWide;
+// Punktene står tettere rundt flyet. Avstandene følger tools/panorama.py.
+vec2 gridKm(vec2 p) {
+  vec2 a = abs(p);
+  return sign(p) * (.032*a + .032*max(a-256.,0.) + .064*max(a-384.,0.) + .128*max(a-512.,0.));
+}
+vec2 gridUV(vec2 km) {
+  vec2 a = abs(km) / 8.192;
+  vec2 p = 256.*a - 128.*max(a-1.,0.) - 64.*max(a-2.,0.) - 32.*max(a-4.,0.);
+  return .5 + sign(km)*p/1281.;
+}
 float outerHeight(vec2 xz) {
-  return dot(textureLod(uFarMap, xz/40. + .5, 0.).rg, vec2(65280.,255.)) * .0001;
+  // Vid modell: panorama.png ligger på det ujevne rutenettet over. Ellers horizon.png, jevnt over 40 km.
+  return dot(textureLod(uFarMap, uWide ? gridUV(xz) : xz/40. + .5, 0.).rg, vec2(65280.,255.)) * .0001;
 }
 float edgeDistance(vec2 xz, vec2 extent) {
   vec2 margin = extent * .5 - abs(xz);
@@ -47,12 +58,15 @@ void main() {
   if (uFarPass) {
     // Én trekantstripe per rad, uten ekstra indeks- eller vertexbuffer.
     vec2 grid = vec2(gl_VertexID/2, gl_InstanceID + gl_VertexID%2);
-    vec2 xz = (grid - 312.) * .064;
+    vec2 xz = uWide ? gridKm((grid - 320.) * 2.) : (grid - 312.) * .064;
     float overlap = edgeDistance(xz,uExtent);
     float y = outerHeight(xz) - .065*smoothstep(.0,.12,overlap);
+    // Jordkrumning over lange avstander. Behold lokal høyde for vannmasken.
     vWorld = vec3(xz.x,y,xz.y);
     vUV = xz/uExtent + .5;
-    gl_Position = uViewProj * vec4(vWorld,1.);
+    vec3 projected = vWorld;
+    if (uWide) projected.y -= dot(xz,xz)/12742.;
+    gl_Position = uViewProj * vec4(projected,1.);
     return;
   }
   vUV = aUV;
@@ -81,6 +95,19 @@ float weather(vec2 km) {
   return fbm(p + .32 * noise(p * 1.9)) + .035*noise(p*41.);
 }`;
 
+// Felles solfarge og horisont i himmelen, fjorden og fjellene.
+const ATMOSPHERE = `
+uniform float uWideExtent;
+uniform vec2 uLight;   // styrke på lav sol og andel kveld
+vec3 directTint() {
+  return mix(vec3(1.), mix(vec3(1.,.84,.74), vec3(1.22,.65,.30), uLight.y), uLight.x);
+}
+vec3 horizonTint(float glow) {
+  vec3 low = mix(vec3(.91,.80,.77),vec3(1.,.70,.43),uLight.y);
+  return mix(vec3(.82,.89,.94),low,uLight.x*(.42+.58*glow));
+}
+`;
+
 const FRAG = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -88,7 +115,9 @@ in vec2 vUV;
 in vec3 vWorld;
 out vec4 outColor;
 uniform sampler2D uTerrain;   // RG = høyde, B = solskygge
-uniform sampler2D uSatellite;
+uniform sampler2D uSatellite, uRegion;
+uniform bool uHasRegion;
+${ATMOSPHERE}
 uniform int uSeason;
 uniform sampler2D uDetail;
 uniform sampler2D uMask;      // R = vann, G = omgivelseslys, B = konkavitet
@@ -114,11 +143,46 @@ float revealSoft(float k, float n) { return smoothstep(0.0, 0.85, k * 1.0 - n * 
 float reveal(float k, float n) { return smoothstep(0.0, 0.25, k * 1.25 - n * 0.25 - 0.0001) * step(0.0001, k); }
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 
+// Finn skygge fra ryggene mellom punktet og sola. Nærmest brukes
+// laserdataene, så det grovere kartet når strålen går ut av utsnittet.
+float visibility(vec3 world, bool local) {
+  float blocked = 0.;
+  float km = local ? .012 : .085;
+  for (int i=0; i<17; i++) {
+    vec2 pos = world.xz + km*uSun.xz;
+    float height;
+    if (local && km < .35 && edgeDistance(pos,uExtent) > .3)
+      height = terrain(pos/uExtent+.5).x * .001;
+    else height = outerHeight(pos);
+    float gap = height - world.y - km*uSun.y;
+    float penumbra = .005 + km*.014;
+    blocked = max(blocked,smoothstep(-penumbra,penumbra,gap-.004));
+    km *= 1.55;
+    if (blocked > .995 || km > 18. || world.y + km*uSun.y > 2.1) break;
+  }
+  return 1.-blocked;
+}
+vec3 aerial(vec3 surface, vec3 world) {
+  vec3 ray = world-uEye;
+  float km = length(ray);
+  float glow = pow(max(dot(normalize(ray),uSun),0.),6.);
+  float valley = exp(-max(world.y,0.)*1.5);
+  float density = (.036+.026*valley+.016*glow)*(1.+uLight.x*.18);
+  float haze = 1.-exp(-km*density);
+  vec3 air = mix(vec3(.42,.58,.77),vec3(.72,.81,.92),smoothstep(1.,23.,km));
+  vec3 mist = mix(vec3(.76,.73,.84),vec3(1.,.68,.41),uLight.y);
+  air = mix(air,mist,uLight.x*(.16+.7*glow+.10*valley));
+  air += glow*vec3(.21,.14,.06);
+  vec3 horizon = horizonTint(glow) + vec3(1.,.81,.56)*glow*.18;
+  return mix(mix(surface,air,haze),horizon,smoothstep(26.,62.,km));
+}
+
 vec3 distantColor(vec3 world) {
   vec2 xz = world.xz;
-  vec2 dx = vec2(.064,0.);
+  float radius = max(abs(xz.x),abs(xz.y));
+  vec2 dx = vec2(uWide ? clamp(.030+max(0.,radius-6.)*.005,.03,.256) : .064,0.);
   float h = outerHeight(xz);
-  vec3 n = normalize(vec3(outerHeight(xz-dx)-outerHeight(xz+dx), .128,
+  vec3 n = normalize(vec3(outerHeight(xz-dx)-outerHeight(xz+dx), 2.*dx.x,
                           outerHeight(xz-dx.yx)-outerHeight(xz+dx.yx)));
   float grain = fbm(xz*19.);
   float detail = fbm(xz*56. + vec2(h*6.,-h*9.));
@@ -137,6 +201,32 @@ vec3 distantColor(vec3 world) {
   land = mix(land,vec3(.86,.90,.96),snow);
   float light = max(dot(n,uSun) + nearWeight*(detail-.5)*.38,0.);
   // Ryggene foran solen stenger for direkte lys i dalbunnen.
+  if (uWide) {
+    float vis = visibility(world,false);
+    vec2 shadowUV = xz + uSun.xz * ((3.8-h)/max(.08,uSun.y));
+    vis *= 1.-.35*smoothstep(.47,.66,weather(shadowUV));
+    if (uHasRegion && radius < uWideExtent) {      // uWideExtent: halve bredden av satellittbildet i km
+      vec3 rgb = texture(uRegion, xz/(2.*uWideExtent)+.5).rgb;
+      float value = dot(rgb,vec3(.25,.6,.15));
+      float snowMask = max(smoothstep(.4,.82,min(rgb.r,rgb.b)),
+        smoothstep(.24,.56,rgb.b)*smoothstep(.02,.16,rgb.b-rgb.r));
+      snowMask *= smoothstep(.31,.78,n.y + (detail-.5)*.17);
+      vec3 albedo = rgb*(.24+.67*value) + vec3(.026,.032,.038);
+      vec3 fallback = land*land*.85;
+      albedo = mix(fallback,albedo,smoothstep(.015,.18,value)*mix(.27,.93,smoothstep(.32,.82,n.y)));
+      albedo = mix(albedo,mix(vec3(.36,.47,.63),vec3(.87,.92,.97),value),snowMask);
+      land = mix(land*land,albedo,1.-smoothstep(.75*uWideExtent,uWideExtent,radius));
+    } else land *= land;
+    land *= .78 + .44*detail;
+    vec3 ambient = vec3(.25,.32,.43)*(.6+.4*n.y);
+    vec3 lit = land*(ambient + vec3(1.48,1.35,1.17)*directTint()*light*vis);
+    vec3 view = normalize(uEye-world);
+    vec3 sea = mix(vec3(.012,.061,.087),vec3(.36,.50,.67),pow(1.-abs(view.y),4.));
+    float glint = pow(max(dot(reflect(-uSun,vec3(0,1,0)),view),0.),105.);
+    sea += directTint()*(glint*vis*(.47+grain));
+    vec3 surface = mix(sea,lit,smoothstep(.0005,.008,h));
+    return aerial(pow(aces(surface*.80),vec3(1./2.2)),world);
+  }
   float blockage = 0.;
   for (int i = 0; i < 6; i++) {
     float km = .1 * exp2(float(i));
@@ -307,13 +397,14 @@ void main() {
 
   // Lys
   float sunVis = mix(1.0, c.y, smoothstep(0.0, 0.6, uDisp));
+  if (uWide) sunVis = visibility(vWorld,true);
   if (uHaze > .5) {
     vec2 shadowUV = vWorld.xz + uSun.xz * ((3.8-vWorld.y)/max(.08,uSun.y));
     sunVis *= 1. - .35*smoothstep(.47,.66,weather(shadowUV));
   }
   float ndl = max(dot(n, uSun), 0.0);
   float amb = mix(1.0, ao, uDisp);
-  vec3 sunC = vec3(1.0, 0.91, 0.79) * 1.48;
+  vec3 sunC = vec3(1.0, 0.91, 0.79) * 1.48 * directTint();
   vec3 skyC = vec3(0.42, 0.54, 0.72) * 0.60;
   vec3 lit = col * (sunC * ndl * sunVis + skyC * amb * (0.6 + 0.4 * n.y)
            + vec3(0.30, 0.26, 0.20) * 0.10 * amb);
@@ -342,6 +433,11 @@ void main() {
     wcol += uHaze * (vec3(.012,.033,.056) + overcast*vec3(.14,.14,.13)) * glancing;
     float spec = pow(max(dot(reflect(-uSun, wn), v), 0.0), 220.0);
     wcol += sunC * spec * 1.6 * sunVis;
+    if (uWide) {
+      float glare = pow(max(dot(bounce,uSun),0.),32.);
+      wcol += glare * glancing * directTint() * (.13+.16*uLight.x)*sunVis;
+      wcol *= mix(vec3(1.),horizonTint(glare),fres*uLight.x);
+    }
     lit = mix(lit, wcol, wk);
   }
 
@@ -358,7 +454,7 @@ void main() {
     float border = min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
     if (!uExtended) haze = mix(haze, .84, 1.-smoothstep(.0,.068,border));
   }
-  vec3 result = mix(shown, air, haze);
+  vec3 result = uWide ? aerial(shown,vWorld) : mix(shown, air, haze);
   if (uExtended) {
     float edge = edgeDistance(vWorld.xz,uExtent);
     if (edge < .48) result = mix(distantColor(vWorld),result,smoothstep(.04,.48,edge));
@@ -408,7 +504,7 @@ try {
 } catch (err) { console.error(err); fail(EN ? 'Could not start the graphics on this device.' : 'Kunne ikke starte grafikken på denne enheten.'); return; }
 gl.useProgram(prog);
 const U = {};
-for (const n of ['uTerrain','uSatellite','uSeason','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'])
+for (const n of ['uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'])
   U[n] = gl.getUniformLocation(prog, n);
 
 // Himmelretningen hentes fra samme projeksjon som fjellet, også ved krengning.
@@ -427,6 +523,7 @@ precision highp float;
 in vec3 ray;
 out vec4 outColor;
 uniform vec3 uEye, uSun;
+${ATMOSPHERE}
 ${WEATHER}
 // Skyene fyller et sjikt med varierende tetthet. Grove former følger
 // skyggene i terrenget, mens 3D-støy bryter opp kantene.
@@ -463,6 +560,8 @@ vec3 clouds(vec3 sky, vec3 d, float sun) {
       vec3 shade = mix(vec3(.50,.61,.75),vec3(1.,.995,.968),direct);
       shade += vec3(1.,.87,.70) * forward * (.14 + .34*(1.-density));
       float alpha = 1.-exp(-density*stepKm*3.5);
+      vec3 dusk = mix(vec3(.48,.53,.68),vec3(1.,.72,.48),direct);
+      shade = mix(shade,dusk,uLight.x*(.44+.48*uLight.y));
       light += shade * (transmittance*alpha);
       transmittance *= 1.-alpha;
       if (transmittance < .018) break;
@@ -475,7 +574,9 @@ void main() {
   vec3 d = normalize(ray);
   float elevation = max(d.y, 0.0);
   float sun = max(dot(d, uSun), 0.0);
-  vec3 sky = mix(vec3(.82,.89,.94), vec3(.095,.38,.67), 1.0-exp(-4.5*elevation));
+  vec3 sky = mix(horizonTint(pow(sun,6.)), vec3(.095,.38,.67), 1.0-exp(-4.5*elevation));
+  sky += uLight.x*vec3(.12,.015,.012)*exp(-8.*elevation);
+  sky += uLight.x*pow(sun,18.)*vec3(.22,.065,-.06);
   sky = mix(sky, vec3(.045,.19,.42), elevation*elevation*.85);
   sky += vec3(1.,.81,.56) * (.18*pow(sun,6.) + .45*pow(sun,90.) + smoothstep(.99992,.99998,sun));
   sky = clouds(sky,d,sun);
@@ -505,12 +606,12 @@ function createSky() {
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, 'uVolume'),4);
   gl.uniform1i(gl.getUniformLocation(program, 'uSamples'),small ? 5 : 9);
-  const uniforms = ['uVP','uEye','uSun'].map(name => gl.getUniformLocation(program, name));
+  const uniforms = ['uVP','uEye','uSun','uLight'].map(name => gl.getUniformLocation(program, name));
   const vao = gl.createVertexArray();
   return (vp, eye) => {
     gl.useProgram(program); gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(uniforms[0], false, vp);
-    gl.uniform3fv(uniforms[1], eye); gl.uniform3fv(uniforms[2], SUN);
+    gl.uniform3fv(uniforms[1], eye); gl.uniform3fv(uniforms[2], SUN); gl.uniform2fv(uniforms[3], lightTint);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }
@@ -551,7 +652,21 @@ function createDetailTexture() {
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(U.uDetail, 2);
 }
-let drawSky, horizonReady = false;
+let drawSky, horizonReady = false, wideReady = false;
+async function loadHorizon() {
+  if (FJELL.panorama) {
+    try {
+      await loadTexture('panorama.png?v=' + FJELL.panorama['panorama.png'], 3, gl.LINEAR);
+      wideReady = horizonReady = true;
+      return;
+    } catch (err) { console.warn('Bruker kortere horisont:', err); }
+  }
+  if (!FJELL.horizon) return;
+  try {
+    await loadTexture('horizon.png?v=' + FJELL.horizon, 3, gl.LINEAR);
+    horizonReady = true;
+  } catch (err) { console.warn('Bruker lokal horisont:', err); }
+}
 
 // Fast rutenett i terrengkoordinater. Bare cellene rundt kameraet sendes
 // til skjermkortet. Samme frø gir samme tre uansett hvor flyet er.
@@ -672,11 +787,11 @@ function createForest() {
   gl.uniform1i(uniform('uCells'), cells);
   gl.uniform1i(uniform('uTerrain'), 0); gl.uniform1i(uniform('uMask'), 1);
   gl.uniform2fv(uniform('uExtent'), EXTENT); gl.uniform2f(uniform('uGrid'), GX, GY);
-  gl.uniform3fv(uniform('uSun'), SUN); gl.uniform1f(uniform('uTree'), FJELL.treeline);
+  const sunLoc = uniform('uSun'); gl.uniform1f(uniform('uTree'), FJELL.treeline);
   const vao = gl.createVertexArray();
   return (vp,eye) => {
     gl.useProgram(program); gl.bindVertexArray(vao);
-    gl.uniformMatrix4fv(vpLoc, false, vp); gl.uniform3fv(eyeLoc,eye);
+    gl.uniform3fv(sunLoc, SUN); gl.uniformMatrix4fv(vpLoc, false, vp); gl.uniform3fv(eyeLoc,eye);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.uniform1i(winterLoc,season === 2);
     gl.uniform1i(shadeLoc,1);
@@ -731,7 +846,38 @@ function loadTexture(src, unit, filter, mipmaps = false) {
 const EXTENT = FJELL.extent;                       // km øst-vest, nord-sør
 const SUN_AZ = FJELL.sunAz, SUN_EL = FJELL.sunEl;             // må stemme med bake.py
 const sa = SUN_AZ * Math.PI / 180, se = SUN_EL * Math.PI / 180;
-const SUN = [Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos(se)];
+const mapSun = [Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos(se)];
+
+let SUN = mapSun;
+const lightTint = new Float32Array(2);
+const daylightSelect = document.getElementById('sunlight');
+const daylightModes = { morning: -1, day: 0, evening: 1 };
+let daylightPosition = 1;
+function updateLight(flying) {
+  if (!daylightSelect || !flying) {
+    SUN = mapSun;
+    lightTint.fill(0);
+    return;
+  }
+  // Et stilisert soldøgn fra øst over sør til vest.
+  const k = daylightPosition;
+  const az = (180 + 108*k) * Math.PI/180;
+  const el = (36 - 26*k*k) * Math.PI/180;
+  SUN = [Math.sin(az)*Math.cos(el), Math.sin(el), -Math.cos(az)*Math.cos(el)];
+  lightTint[0] = k*k;
+  lightTint[1] = ss(-.55,.55,k);
+}
+const regionReady = new Set();
+const regionLoading = new Set();
+function loadRegion(index) {
+  if (!FJELL.panorama || !index || regionReady.has(index) || regionLoading.has(index)) return;
+  const name = index === 2 ? 'panorama-winter.webp' : 'panorama-summer.webp';
+  regionLoading.add(index);
+  loadTexture(name + '?v=' + FJELL.panorama[name], 6 + index, gl.LINEAR, true)
+    .then(() => regionReady.add(index))
+    .catch(err => console.warn('Bruker beregnede farger i fjernterrenget:', err))
+    .finally(() => regionLoading.delete(index));
+}
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cam = { az: FJELL.camAz, el: 0.60, dist: 1, drift: 0 };    // az 0 = sett fra sør, pi = fra nord
@@ -744,6 +890,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
   if (!ready || capturing) return;
+  if (daylightSelect && riding) {
+    const target = daylightModes[daylightSelect.value];
+    daylightPosition += Math.sign(target-daylightPosition)*Math.min(Math.abs(target-daylightPosition), dt*.85);
+  }
   if (playing) { t = Math.min(T_END, t + dt); if (t >= T_END) setPlaying(false); syncUI(); }
   if (!dragging && !reduced && !comparing) cam.drift += dt * 0.012;
   glider.t = (t >= T_END && !reduced) ? glider.t + dt : 0;      // flyr bare over det ferdige fjellet
@@ -755,10 +905,12 @@ function draw() {
   const wpx = Math.round(canvas.clientWidth * dpr), hpx = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== wpx || canvas.height !== hpx) { canvas.width = wpx; canvas.height = hpx; }
   gl.viewport(0, 0, wpx, hpx);
+  updateLight(capturing ? captureRide : riding);
   const gs = gliderState();
   if (window.flightAudio) window.flightAudio.update(gs, riding);
   const mode = capturing ? captureRide : riding;                 // false, 'pilot' eller 'follow'
   const flying = mode && gs;
+  const sunshine = flying && daylightSelect ? sunlightAt(gs.p) : 1;
   const chase = flying && mode === 'follow';
   if (capturing) { panel.hidden = !(flying && !chase); captureFlight = gs; }
   const inside = flying && !chase;                  // kameraet sitter i seilflyet
@@ -778,11 +930,8 @@ function draw() {
   if (flying) {
     if (!drawSky) {
       gl.useProgram(prog);
-      if (FJELL.horizon) {
-        loadTexture('horizon.png?v=' + FJELL.horizon, 3, gl.LINEAR)
-          .then(() => { horizonReady = true; })
-          .catch(err => console.warn('Bruker lokal horisont:', err));
-      }
+      loadHorizon();
+      loadRegion(season);
       createDetailTexture();
       drawSky = createSky();
       try { drawForest = createForest(); }
@@ -801,11 +950,11 @@ function draw() {
       const back = 1.19 * distance * Math.cos(elevation);
       eye = [p[0] - Math.sin(azimuth) * back, p[1] + 1.19 * distance * Math.sin(elevation), p[2] + Math.cos(azimuth) * back];
       const aim = p.map((v, i) => v + distance * 0.14 * f[i]);
-      vp = mul(perspective(fov, aspect, 0.001, 80), lookAt(eye, aim, [0, 1, 0]));
+      vp = mul(perspective(fov, aspect, 0.001, 96), lookAt(eye, aim, [0, 1, 0]));
     } else {
       eye = p.map((v, i) => v + u[i] * 0.001);
-      vp = mul(perspective(fov, aspect, 0.001, 80), lookAt(eye, eye.map((v, i) => v + dir[i]), u));
-      drawCockpit(panel, gs, ride, fov, dpr, EN, glider, groundSmooth(p[0], p[2]), glider.t, SUN);
+      vp = mul(perspective(fov, aspect, 0.001, 96), lookAt(eye, eye.map((v, i) => v + dir[i]), u));
+      drawCockpit(panel, gs, ride, fov, dpr, EN, glider, groundSmooth(p[0], p[2]), glider.t, SUN, lightTint, sunshine);
     }
   }
 
@@ -815,6 +964,14 @@ function draw() {
   gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
   gl.uniformMatrix4fv(U.uViewProj, false, vp);
   gl.uniform3fv(U.uEye, eye);
+  const wide = !!(flying && wideReady);
+  const regional = wide && regionReady.has(season);
+  gl.uniform3fv(U.uSun, SUN);
+  gl.uniform2fv(U.uLight, lightTint);
+  gl.uniform1i(U.uWide, wide);
+  gl.uniform1f(U.uWideExtent, (FJELL.panoramaRegion || 64) / 2);     // panoramaRegion: bildets bredde i km (tools/panorama.py)
+  gl.uniform1i(U.uHasRegion, regional);
+  gl.uniform1i(U.uRegion, regional ? 6 + season : 0);
   gl.uniform1i(U.uSeason, season);
   gl.uniform1i(U.uSatellite, season ? 4 + season : 0);
   gl.uniform1f(U.uHaze, flying ? 1 : 0);
@@ -831,7 +988,8 @@ function draw() {
     if (horizonReady) {
       gl.uniform1i(U.uFarPass, 1);
       gl.bindVertexArray(null);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 1250, 624);
+      const rows = wide ? 640 : 624;
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2*(rows+1), rows);
       gl.uniform1i(U.uFarPass, 0);
     }
     drawSky(vp, eye);
@@ -840,6 +998,8 @@ function draw() {
   if (gs && !inside) {
     gl.useProgram(glider.prog); gl.bindVertexArray(glider.vao);
     gl.uniformMatrix4fv(glider.U.vp, false, vp); gl.uniformMatrix4fv(glider.U.model, false, gs.model); gl.uniform3fv(glider.U.sun, SUN); gl.uniform3fv(glider.U.eye, eye);
+    gl.uniform2fv(glider.U.light, lightTint);
+    gl.uniform1f(glider.U.sunshine, sunshine);
     gl.drawArrays(gl.TRIANGLES, 0, glider.count);
     gl.useProgram(glider.lprog);
     gl.uniformMatrix4fv(glider.LU.uViewProj, false, vp); gl.uniformMatrix4fv(glider.LU.uModel, false, gs.model);
@@ -871,6 +1031,8 @@ const G_FRAG = `#version 300 es
 precision highp float;
 in vec3 vCol, vW, vNormal;
 uniform vec3 uSun, uEye;
+uniform float uSunshine;
+${ATMOSPHERE}
 out vec4 outColor;
 void main() {
   vec3 view = normalize(uEye - vW);
@@ -880,7 +1042,8 @@ void main() {
   float sky = smoothstep(-0.16, 0.28, reflected.y);
   float gloss = pow(max(dot(reflected, uSun), 0.0), 84.0);
   float rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
-  vec3 light = vec3(.34,.4,.49) * (.78 + .36*n.y) + vec3(.79,.74,.66)*max(dot(n,uSun), 0.0);
+  vec3 light = vec3(.34,.4,.49) * (.78 + .36*n.y) + vec3(.79,.74,.66)*directTint()*max(dot(n,uSun), 0.0)*uSunshine;
+  gloss *= uSunshine;
   vec3 color = vCol * light + .38*gloss;
   if (vCol.r < .03) {
     vec3 environment = mix(vec3(.04,.08,.06), vec3(.45,.68,.92), sky);
@@ -917,7 +1080,8 @@ try {
   gl.attachShader(glider.prog, shader(gl.FRAGMENT_SHADER, G_FRAG));
   gl.linkProgram(glider.prog);
   if (!gl.getProgramParameter(glider.prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glider.prog));
-  glider.U = { vp: gl.getUniformLocation(glider.prog, 'uViewProj'), model: gl.getUniformLocation(glider.prog, 'uModel'), sun: gl.getUniformLocation(glider.prog, 'uSun'), eye: gl.getUniformLocation(glider.prog, 'uEye') };
+  glider.U = { light: gl.getUniformLocation(glider.prog, 'uLight'), sunshine: gl.getUniformLocation(glider.prog, 'uSunshine'),
+    vp: gl.getUniformLocation(glider.prog, 'uViewProj'), model: gl.getUniformLocation(glider.prog, 'uModel'), sun: gl.getUniformLocation(glider.prog, 'uSun'), eye: gl.getUniformLocation(glider.prog, 'uEye') };
   // Modell i enheter av vingespennet. Alle profilene har samme lokale
   // koordinatsystem: nesen peker langs -Z, høyre vinge langs +X.
   const white = [0.9, 0.93, 0.97], red = [0.78, 0.016, 0.021];
@@ -1022,6 +1186,17 @@ function groundSmooth(x, z) {       // som groundAt, men bilineært mellom ruten
   const i = Math.floor(fx), j = Math.floor(fy), kx = fx - i, ky = fy - j, H = glider.heights, o = j * glider.gw + i;
   return (H[o] * (1 - kx) + H[o + 1] * kx) * (1 - ky) + (H[o + glider.gw] * (1 - kx) + H[o + glider.gw + 1] * kx) * ky;
 }
+// Demp direkte sol i både cockpit og følgekamera når flyet passerer bak en rygg.
+function sunlightAt(p) {
+  let clearance = 1;
+  for (let d = .015; d < 9; d += .015) {
+    const ground = groundSmooth(p[0]+SUN[0]*d, p[2]+SUN[2]*d);
+    if (ground < 0) break;
+    clearance = Math.min(clearance, (p[1] + SUN[1]*d - ground*.001) / d);
+    if (clearance < -.018) return 0;
+  }
+  return ss(-.018, .018, clearance);
+}
 function initGlider(img) {
   if (!glider.ok) return;
   const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
@@ -1104,6 +1279,7 @@ const panel = document.getElementById('cockpit');
 const views = document.getElementById('views');
 function setRiding(mode) {
   riding = mode;
+  if (mode && drawSky) loadRegion(season);
   ride.yaw = 0; ride.distance = 1;
   ride.pitch = mode === 'follow' ? -0.09 : -0.08;
   panel.hidden = mode !== 'pilot';
@@ -1229,6 +1405,7 @@ if (seasons) {
       const label = new Date(date).toLocaleDateString(EN ? 'en-GB' : 'nb-NO',
         { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
       season = index;
+      if (riding || captureRide) loadRegion(season);
       note.textContent = 'Sentinel-2 · ' + label + '\nContains modified Copernicus Sentinel data ' + date.slice(0,4);
     } catch {
       maps.delete(index);
@@ -1306,7 +1483,6 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.
   gl.uniform1i(U.uTerrain, 0); gl.uniform1i(U.uMask, 1);
   gl.uniform2f(U.uTexSize, size[0], size[1]);
   gl.uniform2f(U.uExtent, EXTENT[0], EXTENT[1]);
-  gl.uniform3fv(U.uSun, SUN);
   gl.uniform1f(U.uPeak, FJELL.peak); gl.uniform1f(U.uLow, FJELL.low || 0);
   gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
   try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Seilflyet ble ikke med:', err); glider.ok = false; }
@@ -1320,7 +1496,7 @@ requestAnimationFrame(frame);
 window.fjellOpptak = {
   get klar() { return ready && !loadingSeason; },
   lengde: T_END,
-  get horisont() { return horizonReady || !FJELL.horizon; },     // fjernterrenget lastes første gang man flyr
+  get horisont() { return (horizonReady || !FJELL.horizon) && !regionLoading.has(season); },     // fjernterrenget lastes første gang man flyr
   get fly() { const g = captureFlight; return g ? { speed: g.speed, climb: g.climb, bank: g.r[1] } : null; },
   // inne: sett fra seilflyet. true eller 'pilot' = cockpit med instrumenter, 'follow' = følgekamera. blikk: se til siden (rad)
   bilde(tid, drift, dist = 1.25, flytid = null, ned = 0, inne = false, blikk = 0) {

@@ -7,3 +7,4 @@ data/*.txt
 sorvaer.jpg
 data/*.lakes.json
 /lyd/
+data/panorama-cache/

@@ -1,5 +1,5 @@
 // Instrumentene tegnes i samme koordinatsystem uansett skjermoppløsning.
-function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, sun) {
+function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, sun, lightTint, sunshine) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   const width = Math.round(w * dpr), height = Math.round(h * dpr);
   if (canvas.width !== width || canvas.height !== height) {
@@ -12,7 +12,8 @@ function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, 
   const dotSun = axis => axis.reduce((s, v, i) => s + v * sun[i], 0);
   const sideLight = dotSun(flight.r), overhead = dotSun(flight.u);
   const toSun = dotSun(flight.f);
-  const daylight = Math.max(0, Math.min(1, overhead * 1.6 + .15));
+  const evening = lightTint[0] * lightTint[1];
+  const daylight = sunshine * Math.max(0, Math.min(1, overhead * 1.6 + .15));
   const metal = (y, end, ...colors) => {
     const g = c.createLinearGradient(0, y, 0, end);
     colors.forEach((col, i) => g.addColorStop(i / (colors.length - 1), col));
@@ -48,8 +49,8 @@ function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, 
     const x = w/2 + focal * (sideLight * Math.cos(view.yaw) - toSun * Math.sin(view.yaw)) / depth;
     const y = h/2 - focal * (overhead * Math.cos(view.pitch) - forward * Math.sin(view.pitch)) / depth;
     const glare = c.createRadialGradient(x,y,0,x,y,h*.83);
-    glare.addColorStop(0,'#fff4d659'); glare.addColorStop(.26,'#ffe8c31a'); glare.addColorStop(1,'#e0eaff00');
-    c.fillStyle = glare; c.fillRect(0,0,w,h);
+    glare.addColorStop(0, `rgba(255,${244-37*evening},${214-81*evening},.35)`); glare.addColorStop(.26,'#ffe8c31a'); glare.addColorStop(1,'#e0eaff00');
+    c.globalAlpha = sunshine; c.fillStyle = glare; c.fillRect(0,0,w,h); c.globalAlpha = 1;
   }
   // Spakene ligger parallelt med karmen. Samme mål på begge sider,
   // men teksten må leses riktig vei også når venstre side speilvendes.
@@ -342,7 +343,8 @@ function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, 
   c.fillStyle = lighting; c.fillRect(-470,0,940,500);
   const sx = sideLight * 330;
   const beam = c.createRadialGradient(sx,255,12,sx,255,390);
-  beam.addColorStop(0, 'rgba(255,223,175,' + (daylight * (.16 - .08*toSun)) + ')');
+  const reflected = `255,${223-58*evening},${175-97*evening}`;
+  beam.addColorStop(0, 'rgba(' + reflected + ',' + (daylight * (.16 - .08*toSun + .32*evening)) + ')');
   beam.addColorStop(1, '#ffe5c400'); c.fillStyle = beam; c.fillRect(-470,0,940,500);
   c.restore();
   const label = en ? 'Ground speed, altitude, vertical speed, track' : 'Bakkefart, høyde, vertikalhastighet, kurs';

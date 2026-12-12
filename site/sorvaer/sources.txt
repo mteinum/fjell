@@ -1,0 +1,14 @@
+Sørvær · Terreng og satellittbilder / Terrain and satellite imagery
+
+Kartverket · NHM DTM 1 m · CC BY 4.0
+https://hoydedata.no/
+https://creativecommons.org/licenses/by/4.0/
+
+Contains modified Copernicus Sentinel data 2025, 2026
+Sentinel-2 L2A
+Sommer / Summer 2025-07-18: S2B_34WED_20250718_0_L2A
+Vinter / Winter 2026-02-23: S2A_34WED_20260223_0_L2A
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+
+Distant terrain produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+https://registry.opendata.aws/copernicus-dem/

@@ -133,6 +133,23 @@ def mountain_page(m, prev, nxt):
            "horizon": ver(f"site/{m['slug']}/horizon.png") if os.path.exists(os.path.join(ROOT, "site", m["slug"], "horizon.png")) else None,
            "camAz": round(math.radians(180 - m["camFrom"]) % (2 * math.pi), 3),
            "v": ver(f"site/{m['slug']}/terrain.png", f"site/{m['slug']}/mask.png"), "steps": steps(m)}
+    # Fjernterreng, satellittbilder og lysvelger i flyvisningen: bare når hele settet fra tools/panorama.py finnes.
+    # Uten det flyr man som før, med horizon.png og fast lys.
+    light_control = sources = ""
+    files = ["panorama.png", "panorama-summer.webp", "panorama-winter.webp"]
+    if all(os.path.isfile(os.path.join(ROOT, "site", m["slug"], name)) for name in files + ["sources.txt"]):
+        cfg["panorama"] = {name: ver(f"site/{m['slug']}/" + name) for name in files}
+        cfg["panoramaRegion"] = 64          # satellittbildets bredde i km; REGION_KM i tools/panorama.py
+        sources = ' · <a href="sources.txt">' + both("Kilder", "Sources") + '</a>'
+        light_control = """
+    <label class="sunlight">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
+      <select id="sunlight" aria-label="Sollys" data-en data-en-aria-label="Sunlight">
+        <option value="morning" data-en data-en-text="Morning">Morgen</option>
+        <option value="day" data-en data-en-text="Day">Dag</option>
+        <option value="evening" selected data-en data-en-text="Evening">Kveld</option>
+      </select>
+    </label>"""
     res = m["extent"][0] * 1000 / 2000
     return f"""<!doctype html>
 <html lang="nb" data-en>
@@ -165,7 +182,7 @@ def mountain_page(m, prev, nxt):
     <button id="follow" type="button">{both('Følgekamera', 'Chase cam')}</button>
     <button id="leave" type="button">{both('Til kartet', 'Exit flight')}</button>
   </div>
-  <div id="flight-audio" role="group" aria-label="Lydvalg" data-en data-en-aria-label="Audio controls">
+  <div id="flight-audio" role="group" aria-label="Flyvalg" data-en data-en-aria-label="Flight settings">{light_control}
     <button id="sound" type="button" aria-pressed="false" hidden data-v="{ver(*LYD)}" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14"/></svg>
       {both('Lyd', 'Sound')}
@@ -201,8 +218,8 @@ def mountain_page(m, prev, nxt):
       <button id="musikk" type="button" aria-pressed="false" data-v="{ver('web/lyd/musikk.mp3')}" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span><span class="tekst">{both(' Musikk', ' Music')}</span></button>
       <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names">{both('Navn', 'Names')}</button>
     </div>
-    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",
-          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Lakes: NVE. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}", "p", "credit")}
+    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}{sources}",
+          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Lakes: NVE. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}{sources}", "p", "credit")}
   </section>
 </div>
 
