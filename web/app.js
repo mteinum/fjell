@@ -494,7 +494,9 @@ function mul(a, b) {
 const canvas = document.getElementById('gl');
 const statusEl = document.getElementById('status');
 const fail = msg => { statusEl.textContent = msg; statusEl.hidden = false; };
-const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+// Kantutjevning (MSAA) kostet rundt en tredel av tegnetiden. På skjermer med høy pikseltetthet tegnes det
+// allerede to piksler per punkt, så der er den slått av; på vanlige skjermer trengs den fortsatt.
+const gl = canvas.getContext('webgl2', { antialias: (window.devicePixelRatio || 1) < 1.5, alpha: false });
 if (!gl) { fail(EN ? 'This browser does not support WebGL 2, so the model cannot be drawn here.' : 'Nettleseren støtter ikke WebGL 2, så modellen kan ikke tegnes her.'); return; }
 
 function shader(type, src) {
