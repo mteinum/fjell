@@ -24,7 +24,7 @@ jobs:
       - name: Skriptene er gyldige
         run: |
           bash -n deploy/deploy-cpanel.sh
-          node --check web/app.js
+          node --check web/app.js && node --check web/cockpit.js && node --check web/audio.js
           python3 -B -m py_compile tools/build.py tools/bake.py tools/fetch_terrain.py
       - name: site/ stemmer med fjell.json og web/
         # Teksturene bakes lokalt og sjekkes inn. Her lages bare HTML på nytt, og den skal være uendret.

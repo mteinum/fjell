@@ -723,6 +723,7 @@ function draw() {
   if (canvas.width !== wpx || canvas.height !== hpx) { canvas.width = wpx; canvas.height = hpx; }
   gl.viewport(0, 0, wpx, hpx);
   const gs = gliderState();
+  if (window.flightAudio) window.flightAudio.update(gs, riding);
   const flying = (capturing ? captureRide : riding) && gs;
   const chase = flying && !capturing && riding === 'follow';
   const inside = flying && !chase;                  // kameraet sitter i seilflyet
@@ -1071,6 +1072,7 @@ function setRiding(mode) {
   panel.hidden = mode !== 'pilot';
   views.hidden = !mode;
   document.documentElement.classList.toggle('flyr', !!mode);
+  if (!mode && window.flightAudio) window.flightAudio.stop();
   rideBtn.setAttribute('aria-pressed', !!mode);
   for (const id of ['pilot', 'follow']) document.getElementById(id).setAttribute('aria-pressed', mode === id);
   (mode ? document.getElementById(mode) : rideBtn).focus({ preventScroll: true });
@@ -1201,6 +1203,7 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.
   gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
   try { initGlider(size[2]); gl.useProgram(prog); gl.bindVertexArray(terrainVAO); } catch (err) { console.warn('Seilflyet ble ikke med:', err); glider.ok = false; }
   rideBtn.hidden = !(FJELL.ride && glider.ok && glider.path && !reduced);
+  document.getElementById('sound').hidden = rideBtn.hidden;
   statusEl.hidden = true; ready = true;
 }).catch(err => { console.error(err); fail(EN ? 'The terrain data could not be loaded. Open the page through a web server, not directly from a file.' : 'Terrengdataene lot seg ikke laste. Åpne siden via en webserver, ikke direkte fra fil.'); });
 requestAnimationFrame(frame);

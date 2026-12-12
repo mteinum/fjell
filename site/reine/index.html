@@ -25,13 +25,14 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 <meta name="theme-color" content="#07090b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../style.css?v=bf751d65b7">
+<link rel="stylesheet" href="../style.css?v=8b083efef3">
 </head>
 <body>
 <canvas id="gl" aria-label="3D-modell av Reine bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome." data-en data-en-aria-label="3D model of Reine built from the Norwegian Mapping Authority's laser data. Drag to rotate, scroll to zoom."></canvas>
 <div id="status"><span lang="nb">Laster terreng …</span><span lang="en">Loading terrain …</span></div>
 
 <canvas id="cockpit" hidden></canvas>
+<button id="sound" type="button" aria-pressed="false" hidden data-v="60ac4a60b1" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio"><span lang="nb">Lyd</span><span lang="en">Sound</span></button>
 <div id="views" hidden>
   <button id="pilot" type="button">Cockpit</button>
   <button id="follow" type="button"><span lang="nb">Følgekamera</span><span lang="en">Chase cam</span></button>
@@ -66,6 +67,7 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 
 <script>window.FJELL = {"extent": [8, 6], "peak": 794, "low": 0, "labels": [{"n": "Tennesvatnet", "x": -3.222, "z": 1.254, "h": 234}, {"n": "Fjerddalsvatnet", "x": -3.25, "z": 2.622, "h": 221}, {"n": "Festhælvatnet", "x": 0.874, "z": -2.874, "h": 3}, {"n": "Austerdalsvatnet", "x": -1.49, "z": 1.93, "h": 228}, {"n": "Reinevatnet", "x": -0.294, "z": 1.318, "h": 66}, {"n": "Hamnøyvatnet", "x": 3.39, "z": -2.042, "h": 43}], "ride": true, "sunAz": 240, "sunEl": 20, "treeline": 150, "snowline": 3000, "horizon": "ae86a5e5e2", "camAz": 0.524, "v": "0a50362b7a", "steps": {"nb": [{"t": 0.0, "name": "Flatt kart", "text": "Vi starter med en flat plate på 8 × 6 km."}, {"t": 0.9, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt, med en høydekurve for hver 100 meter."}, {"t": 3.4, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. Tindene står tett rundt Reinefjorden, med Olstinden på 675 meter midt i bildet."}, {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."}, {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."}, {"t": 16.8, "name": "Vann", "text": "Til slutt vann i Reinefjorden. Alt er prosedyrisk, styrt av høyde og helning."}], "en": [{"t": 0.0, "name": "Flat map", "text": "We start with a flat slab, 8 × 6 km."}, {"t": 0.9, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low, with a contour line every 100 metres."}, {"t": 3.4, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. The peaks crowd around Reinefjorden, with the 675-metre Olstinden in the middle of the view."}, {"t": 8.8, "name": "Vegetation", "text": "The first colour layer follows elevation: forest and grass at the bottom, heather and bare ridges higher up."}, {"t": 14.0, "name": "Rock and scree", "text": "Where it is steep enough, bare rock takes over. Pale scree and gravel gather in hollows and gullies."}, {"t": 16.8, "name": "Water", "text": "Finally, water in Reinefjorden. Everything is procedural, driven by elevation and slope."}]}};</script>
 <script src="../cockpit.js?v=e4fa419113"></script>
-<script src="../app.js?v=8617e14418"></script>
+<script src="../audio.js?v=9a6413fa76"></script>
+<script src="../app.js?v=5aaa3303f1"></script>
 </body>
 </html>

@@ -37,6 +37,9 @@ AUTHOR = 'Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a
 e = html.escape
 
 
+# Lydfilene til seilflyet (web/audio.js henter dem først når lyden slås på)
+LYD = sorted(os.path.join("web", "lyd", f) for f in os.listdir(os.path.join(ROOT, "web", "lyd")) if f.endswith(".mp3"))
+
 def ver(*paths):
     """Kort sjekksum av filene (relativt til prosjektroten); brukes som ?v= i lenker."""
     h = hashlib.sha256()
@@ -132,6 +135,7 @@ def mountain_page(m, prev, nxt):
 <div id="status">{both('Laster terreng …', 'Loading terrain …')}</div>
 
 <canvas id="cockpit" hidden></canvas>
+<button id="sound" type="button" aria-pressed="false" hidden data-v="{ver(*LYD)}" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio">{both('Lyd', 'Sound')}</button>
 <div id="views" hidden>
   <button id="pilot" type="button">Cockpit</button>
   <button id="follow" type="button">{both('Følgekamera', 'Chase cam')}</button>
@@ -168,6 +172,7 @@ def mountain_page(m, prev, nxt):
 
 <script>window.FJELL = {json.dumps(cfg, ensure_ascii=False)};</script>
 <script src="../cockpit.js?v={ver('web/cockpit.js')}"></script>
+<script src="../audio.js?v={ver('web/audio.js')}"></script>
 <script src="../app.js?v={ver('web/app.js')}"></script>
 </body>
 </html>
@@ -293,8 +298,11 @@ def main():
         m["labels"] = labels.get(slug, [])
         m["low"] = lows.get(slug, 0)   # laveste punkt i utsnittet: bunnen av gråtoneskalaen i steg 2
 
-    for f in ("app.js", "cockpit.js", "style.css", "contours.svg"):
+    for f in ("app.js", "cockpit.js", "audio.js", "style.css", "contours.svg"):
         shutil.copy(os.path.join(ROOT, "web", f), os.path.join(ROOT, "site", f))
+    os.makedirs(os.path.join(ROOT, "site", "lyd"), exist_ok=True)
+    for f in LYD:   # cockpitlyd, laget med tools/lyd.py
+        shutil.copy(os.path.join(ROOT, f), os.path.join(ROOT, "site", "lyd", os.path.basename(f)))
     shutil.copy(os.path.join(ROOT, "deploy", "htaccess"), os.path.join(ROOT, "site", ".htaccess"))
 
     def write_pages():

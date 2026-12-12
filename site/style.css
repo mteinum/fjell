@@ -207,3 +207,19 @@ html.flyr .hud, html.flyr .vann { display: none; }
 }
 #views button:hover { background: #ffffff1f; }
 #views button[aria-pressed=true] { background: #d0f782; color: #141910; }
+/* Lydknappen finnes bare i seilflyet, og bare der nettleseren kan spille lyd (web/audio.js) */
+#sound {
+  display: none; position: fixed; z-index: 3;
+  right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  align-items: center; gap: .45rem;
+  color: var(--granite); background: #10181ddd; border: 1px solid #ffffff42;
+  border-radius: 2rem; padding: .55rem .85rem; font: 500 .75rem/1 var(--body); cursor: pointer;
+}
+html.flyr.har-lyd #sound { display: flex; }
+#sound::before {   /* liten lampe: av, laster, på */
+  content: ""; width: .5rem; height: .5rem; border-radius: 50%; border: 1px solid currentColor; opacity: .7;
+}
+#sound[aria-pressed=true] { color: #d0f782; border-color: #d0f78288; }
+#sound[aria-pressed=true]::before { background: currentColor; opacity: 1; }
+#sound[aria-busy=true]::before { background: none; animation: lydlaster .7s ease-in-out infinite alternate; }
+@keyframes lydlaster { to { opacity: .15; } }
