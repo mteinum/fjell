@@ -75,12 +75,12 @@
   }
   #play svg { width: 0.875rem; height: 0.875rem; fill: currentColor; }
   #scrub { flex: 1; min-width: 0; accent-color: var(--fjord); height: 1.5rem; }
-  #navn, #sitt {
+  #navn, #sitt, #musikk {
     flex: none; font: 500 0.75rem/1 var(--body); color: var(--lichen); cursor: pointer;
     background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 0.45rem 0.6rem;
   }
-  #navn:hover, #sitt:hover { color: var(--granite); border-color: var(--lichen); }
-  #navn[aria-pressed="true"], #sitt[aria-pressed="true"] { color: var(--fjord); border-color: var(--fjord); }
+  #navn:hover, #sitt:hover, #musikk:hover { color: var(--granite); border-color: var(--lichen); }
+  #navn[aria-pressed="true"], #sitt[aria-pressed="true"], #musikk[aria-pressed="true"] { color: var(--fjord); border-color: var(--fjord); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--fjord); outline-offset: 2px; }
 
   .credit { margin: 0; font-family: var(--mono); font-size: 0.6875rem; color: var(--lichen); }
@@ -101,6 +101,8 @@
     .steps button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .caption { min-height: 4.3em; }
     .build { gap: 0.6rem; }
+    #musikk .tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* bare noten på smal skjerm */
+    .transport { gap: 0.5rem; }
     .credit .ekstra { display: none; }
     .credit .kort { display: inline; }
   }

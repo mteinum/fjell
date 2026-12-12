@@ -163,6 +163,7 @@ def mountain_page(m, prev, nxt):
       <button id="play" type="button" aria-label="Pause"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
       <button id="sitt" type="button" aria-pressed="false" hidden title="Se utsikten fra seilflyet" data-en data-en-title="See the view from the sailplane">{both('Sitt på', 'Ride along')}</button>
+      <button id="musikk" type="button" aria-pressed="false" data-v="{ver('web/lyd/musikk.mp3')}" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span><span class="tekst">{both(' Musikk', ' Music')}</span></button>
       <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names">{both('Navn', 'Names')}</button>
     </div>
     {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}",

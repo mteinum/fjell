@@ -4,6 +4,7 @@
 
 Radio: tale gjennom et smalt VHF-bånd, hardt komprimert, med svak støy og squelch foran og bak.
 Vind: gjort periodisk, så den kan gå i sløyfe uten skjøt. Knirk: klippet til selve lyden.
+Musikk: rolig stykke fra ElevenLabs Music i samme stil som reelen, kortet inn og kodet lettere.
 """
 import os, subprocess
 import numpy as np
@@ -94,6 +95,10 @@ def main():
     save(wind(), "vind", 32000, 56)
     for i in (1, 2, 3):
         save(creak(f"creak{i}"), f"knirk{i}", 22050, 48)
+    # Musikken til fjellsidene: stillheten foran og bak klippes bort, så sløyfa toner ut og begynner rolig på nytt
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "11.9", "-t", "102.6", "-i", os.path.join(RAW, "musikk-lang.mp3"),
+                    "-af", "afade=t=in:d=0.05,afade=t=out:st=100.6:d=2", "-c:a", "libmp3lame", "-b:a", "80k", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+                    "-id3v2_version", "0", os.path.join(OUT, "musikk.mp3")], check=True)
 
 
 if __name__ == "__main__":

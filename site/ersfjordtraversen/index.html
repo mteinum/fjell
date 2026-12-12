@@ -25,14 +25,14 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 <meta name="theme-color" content="#07090b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../style.css?v=8b083efef3">
+<link rel="stylesheet" href="../style.css?v=65763ab68f">
 </head>
 <body>
 <canvas id="gl" aria-label="3D-modell av Ersfjordtraversen bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome." data-en data-en-aria-label="3D model of Ersfjordtraversen built from the Norwegian Mapping Authority's laser data. Drag to rotate, scroll to zoom."></canvas>
 <div id="status"><span lang="nb">Laster terreng …</span><span lang="en">Loading terrain …</span></div>
 
 <canvas id="cockpit" hidden></canvas>
-<button id="sound" type="button" aria-pressed="false" hidden data-v="60ac4a60b1" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio"><span lang="nb">Lyd</span><span lang="en">Sound</span></button>
+<button id="sound" type="button" aria-pressed="false" hidden data-v="bdceee0dcb" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio"><span lang="nb">Lyd</span><span lang="en">Sound</span></button>
 <div id="views" hidden>
   <button id="pilot" type="button">Cockpit</button>
   <button id="follow" type="button"><span lang="nb">Følgekamera</span><span lang="en">Chase cam</span></button>
@@ -59,6 +59,7 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
       <button id="play" type="button" aria-label="Pause"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
       <button id="sitt" type="button" aria-pressed="false" hidden title="Se utsikten fra seilflyet" data-en data-en-title="See the view from the sailplane"><span lang="nb">Sitt på</span><span lang="en">Ride along</span></button>
+      <button id="musikk" type="button" aria-pressed="false" data-v="a9d2fc3b83" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span><span class="tekst"><span lang="nb"> Musikk</span><span lang="en"> Music</span></span></button>
       <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names"><span lang="nb">Navn</span><span lang="en">Names</span></button>
     </div>
     <p class="credit" lang="nb">Høydedata: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0)<span class='ekstra'>, nedsamplet til 6,5 m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></span> · <a href="?lang=en" hreflang="en">English</a></p><p class="credit" lang="en">Elevation data: NHM DTM 1 m, © <a href="https://hoydedata.no">Kartverket</a> (CC BY 4.0)<span class='ekstra'>, downsampled to 6.5 m. Lakes: NVE. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>Morten Teinum · <a href="mailto:morten@teinum.no">morten@teinum.no</a></span> · <a href="?lang=no" hreflang="nb">Norsk</a></p>
@@ -66,8 +67,8 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 </div>
 
 <script>window.FJELL = {"extent": [13, 9.75], "peak": 1042, "low": 0, "labels": [{"n": "Storvatnet", "x": -2.109, "z": -3.474, "h": 36}, {"n": "Orvatnet", "x": 3.715, "z": -2.993, "h": 378}, {"n": "Sandholmvatnet", "x": -1.654, "z": 3.539, "h": 325}, {"n": "Gammelgårdsvatnet", "x": 0.224, "z": 3.656, "h": 483}, {"n": "Blåmannsvikvatnet", "x": 3.383, "z": -0.881, "h": 274}, {"n": "Eliasgamvatnet", "x": 3.708, "z": 4.339, "h": 443}], "ride": true, "sunAz": 265, "sunEl": 20, "treeline": 250, "snowline": 950, "horizon": "1a5a02955a", "camAz": 0.175, "v": "4beb036d8b", "steps": {"nb": [{"t": 0.0, "name": "Flatt kart", "text": "Vi starter med en flat plate på 13 × 9,75 km."}, {"t": 0.9, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt, med en høydekurve for hver 100 meter."}, {"t": 3.4, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. Eggen går fra Skamtinden på 883 meter til Store Blåmann på 1044 meter, rett opp fra fjorden."}, {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."}, {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."}, {"t": 16.8, "name": "Snø og vann", "text": "Til slutt snøfonner i høyden og vann i Ersfjorden. Alt er prosedyrisk, styrt av høyde og helning."}], "en": [{"t": 0.0, "name": "Flat map", "text": "We start with a flat slab, 13 × 9.75 km."}, {"t": 0.9, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low, with a contour line every 100 metres."}, {"t": 3.4, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. The ridge runs from Skamtinden at 883 metres to Store Blåmann at 1,044 metres, straight up from the fjord."}, {"t": 8.8, "name": "Vegetation", "text": "The first colour layer follows elevation: forest and grass at the bottom, heather and bare ridges higher up."}, {"t": 14.0, "name": "Rock and scree", "text": "Where it is steep enough, bare rock takes over. Pale scree and gravel gather in hollows and gullies."}, {"t": 16.8, "name": "Snow and water", "text": "Finally, snow patches up high and water in Ersfjorden. Everything is procedural, driven by elevation and slope."}]}};</script>
-<script src="../cockpit.js?v=e4fa419113"></script>
-<script src="../audio.js?v=9a6413fa76"></script>
+<script src="../cockpit.js?v=a8c38d9ba2"></script>
+<script src="../audio.js?v=23f6d70adc"></script>
 <script src="../app.js?v=5aaa3303f1"></script>
 </body>
 </html>
