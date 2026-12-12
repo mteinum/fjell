@@ -25,7 +25,7 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 <meta name="theme-color" content="#07090b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../style.css?v=65763ab68f">
+<link rel="stylesheet" href="../style.css?v=225e27c052">
 </head>
 <body>
 <canvas id="gl" aria-label="3D-modell av Slogen bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome." data-en data-en-aria-label="3D model of Slogen built from the Norwegian Mapping Authority's laser data. Drag to rotate, scroll to zoom."></canvas>
@@ -33,6 +33,7 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 
 <canvas id="cockpit" hidden></canvas>
 <button id="sound" type="button" aria-pressed="false" hidden data-v="bdceee0dcb" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio"><span lang="nb">Lyd</span><span lang="en">Sound</span></button>
+<button id="musikk-fly" type="button" aria-pressed="false" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span><span lang="nb"> Musikk</span><span lang="en"> Music</span></button>
 <div id="views" hidden>
   <button id="pilot" type="button">Cockpit</button>
   <button id="follow" type="button"><span lang="nb">Følgekamera</span><span lang="en">Chase cam</span></button>
@@ -68,7 +69,7 @@ sw();d.addEventListener('DOMContentLoaded',sw)})();</script>
 
 <script>window.FJELL = {"extent": [8, 6], "peak": 1629, "low": 0, "labels": [{"n": "Isavatnet", "x": 0.626, "z": -0.782, "h": 874}, {"n": "Storevatnet", "x": -0.882, "z": -1.378, "h": 735}], "ride": true, "sunAz": 150, "sunEl": 28, "treeline": 600, "snowline": 1300, "horizon": "56bcfa04f1", "camAz": 5.236, "v": "41f1417aa5", "steps": {"nb": [{"t": 0.0, "name": "Flatt kart", "text": "Vi starter med en flat plate på 8 × 6 km."}, {"t": 0.9, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt, med en høydekurve for hver 100 meter."}, {"t": 3.4, "name": "Relieff", "text": "Geometrien løftes etter høydeverdiene, uten overdrivelse. Slogen reiser seg 1564 meter fra Norangsfjorden ved Øye."}, {"t": 8.8, "name": "Vegetasjon", "text": "Første fargelag følger høyden: skog og gress nederst, lyng og rabber høyere opp."}, {"t": 14.0, "name": "Berg og ur", "text": "Der det er bratt nok, tar berget over. Lys ur og grus samler seg i søkk og renner."}, {"t": 16.8, "name": "Snø og vann", "text": "Til slutt snøfonner i høyden og vann i Norangsfjorden. Alt er prosedyrisk, styrt av høyde og helning."}], "en": [{"t": 0.0, "name": "Flat map", "text": "We start with a flat slab, 8 × 6 km."}, {"t": 0.9, "name": "Laser data", "text": "The Norwegian Mapping Authority's laser-scanned elevation model is laid on the slab. Light is high, dark is low, with a contour line every 100 metres."}, {"t": 3.4, "name": "Relief", "text": "The geometry is raised by the elevation values, with no exaggeration. Slogen rises 1,564 metres from Norangsfjorden at Øye."}, {"t": 8.8, "name": "Vegetation", "text": "The first colour layer follows elevation: forest and grass at the bottom, heather and bare ridges higher up."}, {"t": 14.0, "name": "Rock and scree", "text": "Where it is steep enough, bare rock takes over. Pale scree and gravel gather in hollows and gullies."}, {"t": 16.8, "name": "Snow and water", "text": "Finally, snow patches up high and water in Norangsfjorden. Everything is procedural, driven by elevation and slope."}]}};</script>
 <script src="../cockpit.js?v=a8c38d9ba2"></script>
-<script src="../audio.js?v=23f6d70adc"></script>
-<script src="../app.js?v=5aaa3303f1"></script>
+<script src="../audio.js?v=2635a8637e"></script>
+<script src="../app.js?v=c4f1da473e"></script>
 </body>
 </html>

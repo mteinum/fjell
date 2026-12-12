@@ -702,7 +702,7 @@ const SUN = [Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cam = { az: FJELL.camAz, el: 0.60, dist: 1, drift: 0 };    // az 0 = sett fra sør, pi = fra nord
-let capturing = false, captureRide = false, captureShift = 0;   // captureShift: flytt bildet ned (andel av halv høyde) for å gi plass til tekst
+let capturing = false, captureRide = false, captureShift = 0, captureFlight = null, captureCanvas = null;   // captureShift: flytt bildet ned (andel av halv høyde) for å gi plass til tekst
 let t = reduced ? T_END : 0, playing = !reduced, last = 0, ready = false, dragging = false;
 
 const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -724,8 +724,10 @@ function draw() {
   gl.viewport(0, 0, wpx, hpx);
   const gs = gliderState();
   if (window.flightAudio) window.flightAudio.update(gs, riding);
-  const flying = (capturing ? captureRide : riding) && gs;
-  const chase = flying && !capturing && riding === 'follow';
+  const mode = capturing ? captureRide : riding;                 // false, 'pilot' eller 'follow'
+  const flying = mode && gs;
+  const chase = flying && mode === 'follow';
+  if (capturing) { panel.hidden = !(flying && !chase); captureFlight = gs; }
   const inside = flying && !chase;                  // kameraet sitter i seilflyet
   if (riding && !gs) setRiding(false);                         // flyet er borte (tidslinja er flyttet tilbake)
   gl.clearColor(...(flying ? SKY : [0.027, 0.035, 0.043]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -770,7 +772,7 @@ function draw() {
     } else {
       eye = p.map((v, i) => v + u[i] * 0.001);
       vp = mul(perspective(fov, aspect, 0.001, 80), lookAt(eye, eye.map((v, i) => v + dir[i]), u));
-      if (!capturing) drawCockpit(panel, gs, ride, fov, dpr, EN, glider, groundSmooth(p[0], p[2]), glider.t, SUN);
+      drawCockpit(panel, gs, ride, fov, dpr, EN, glider, groundSmooth(p[0], p[2]), glider.t, SUN);
     }
   }
 
@@ -1033,7 +1035,7 @@ function gliderState() {
   const bank = Math.max(-0.6, Math.min(0.6, curve * 1.4));                                         // legg seg inn i svingen
   let u = [u0[0] + r0[0] * bank, u0[1] + r0[1] * bank, u0[2] + r0[2] * bank]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
   const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
-  const s = riding && !capturing ? 0.018 : G_SPAN * ss(0, 1.4, glider.t);                                                         // vokser fram
+  const s = (capturing ? captureRide : riding) ? 0.018 : G_SPAN * ss(0, 1.4, glider.t);                                                         // vokser fram
   const model = [r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0] * s, -f[1] * s, -f[2] * s, 0, p[0], p[1], p[2], 1];
   // Skygge: gå fra glideren bort fra sola til vi treffer bakken
   let shadow = [0, 0, 0];
@@ -1212,10 +1214,22 @@ requestAnimationFrame(frame);
 window.fjellOpptak = {
   get klar() { return ready; },
   lengde: T_END,
-  bilde(tid, drift, dist = 1.25, flytid = null, ned = 0, inne = false) {      // inne: sett fra seilflyet
+  get horisont() { return horizonReady || !FJELL.horizon; },     // fjernterrenget lastes første gang man flyr
+  get fly() { const g = captureFlight; return g ? { speed: g.speed, climb: g.climb, bank: g.r[1] } : null; },
+  // inne: sett fra seilflyet. true eller 'pilot' = cockpit med instrumenter, 'follow' = følgekamera. blikk: se til siden (rad)
+  bilde(tid, drift, dist = 1.25, flytid = null, ned = 0, inne = false, blikk = 0) {
     capturing = true; cam.dist = dist; t = Math.min(T_END, Math.max(0, tid)); cam.drift = drift;
-    glider.t = flytid ?? Math.max(0, tid - T_END); captureShift = inne ? 0 : ned; captureRide = inne;
-    draw(); return canvas.toDataURL('image/jpeg', 0.97);
+    captureRide = inne === true ? 'pilot' : inne;
+    glider.t = flytid ?? Math.max(0, tid - T_END); captureShift = captureRide ? 0 : ned;
+    ride.yaw = blikk; ride.distance = 1; ride.pitch = captureRide === 'follow' ? -0.09 : -0.08;
+    draw();
+    if (captureRide !== 'pilot' || !captureFlight) return canvas.toDataURL('image/jpeg', 0.97);
+    // Cockpiten tegnes på et eget lerret over terrenget: legg de to sammen
+    captureCanvas ??= document.createElement('canvas');
+    captureCanvas.width = canvas.width; captureCanvas.height = canvas.height;
+    const c = captureCanvas.getContext('2d');
+    c.drawImage(canvas, 0, 0); c.drawImage(panel, 0, 0, canvas.width, canvas.height);
+    return captureCanvas.toDataURL('image/jpeg', 0.97);
   },
 };
 })();

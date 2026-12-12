@@ -136,6 +136,7 @@ def mountain_page(m, prev, nxt):
 
 <canvas id="cockpit" hidden></canvas>
 <button id="sound" type="button" aria-pressed="false" hidden data-v="{ver(*LYD)}" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio">{both('Lyd', 'Sound')}</button>
+<button id="musikk-fly" type="button" aria-pressed="false" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span>{both(' Musikk', ' Music')}</button>
 <div id="views" hidden>
   <button id="pilot" type="button">Cockpit</button>
   <button id="follow" type="button">{both('Følgekamera', 'Chase cam')}</button>

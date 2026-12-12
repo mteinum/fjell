@@ -165,35 +165,33 @@
   };
 })();
 
-// Rolig musikk på fjellsidene (samme stil som reelen, men lengre og roligere). Av til brukeren trykker på knappen; fila hentes først da.
-// Går i sløyfe, og tier mens cockpitlyden i seilflyet er på.
+// Rolig musikk på fjellsidene (samme stil som reelen, men lengre og roligere). Av til brukeren trykker på en av
+// knappene: den ved tidslinja, eller den i seilflyet. Fila hentes først da, og går i sløyfe.
+// Musikken spiller litt lavere mens cockpitlyden er på, så vind, variometer og radio høres.
 (() => {
-  const btn = document.getElementById('musikk');
-  if (!btn || typeof Audio === 'undefined') { if (btn) btn.hidden = true; return; }
-  const LEVEL = 0.55;
-  let el = null, on = false, timer = 0, held = false;
+  const btns = ['musikk', 'musikk-fly'].map(id => document.getElementById(id)).filter(Boolean);
+  if (!btns.length) return;
+  if (typeof Audio === 'undefined') { btns.forEach(b => b.hidden = true); return; }
+  const LEVEL = 0.55, UNDER = 0.3;
+  let el = null, on = false, timer = 0, level = 0;
   function fade(to, then) {          // iOS lar ikke sider styre volumet; der blir det bare av og på
-    clearInterval(fade.t);
+    clearInterval(fade.t); level = to;
     fade.t = setInterval(() => {
-      const v = el.volume + Math.sign(to - el.volume) * 0.04;
-      if (Math.abs(to - v) < 0.04) { el.volume = to; clearInterval(fade.t); if (then) then(); } else el.volume = v;
+      const v = el.volume + Math.sign(to - el.volume) * 0.03;
+      if (Math.abs(to - v) < 0.03) { el.volume = to; clearInterval(fade.t); if (then) then(); } else el.volume = v;
     }, 40);
   }
-  function watch() {                 // cockpitlyden har forrang
-    const cockpit = !!(window.flightAudio && window.flightAudio.on);
-    if (cockpit && !held) { held = true; fade(0, () => el.pause()); }
-    else if (!cockpit && held) { held = false; el.play().catch(() => {}); fade(LEVEL); }
-  }
+  const wanted = () => window.flightAudio && window.flightAudio.on ? UNDER : LEVEL;
   function set(state) {
-    on = state; btn.setAttribute('aria-pressed', on);
+    on = state; btns.forEach(b => b.setAttribute('aria-pressed', on));
     clearInterval(timer);
     if (on) {
-      if (!el) { el = new Audio('../lyd/musikk.mp3' + (btn.dataset.v ? '?v=' + btn.dataset.v : '')); el.loop = true; el.volume = 0; }
-      held = false;
-      el.play().then(() => fade(LEVEL)).catch(err => { console.warn('Musikken lot seg ikke spille:', err); set(false); });
-      timer = setInterval(watch, 300);
+      const v = btns[0].dataset.v;
+      if (!el) { el = new Audio('../lyd/musikk.mp3' + (v ? '?v=' + v : '')); el.loop = true; el.volume = 0; }
+      el.play().then(() => fade(wanted())).catch(err => { console.warn('Musikken lot seg ikke spille:', err); set(false); });
+      timer = setInterval(() => { if (level !== wanted()) fade(wanted()); }, 300);
     } else if (el) { fade(0, () => el.pause()); }
   }
-  btn.addEventListener('click', () => set(!on));
-  window.fjellMusikk = { get on() { return on; }, get playing() { return !!el && !el.paused; } };
+  btns.forEach(b => b.addEventListener('click', () => set(!on)));
+  window.fjellMusikk = { get on() { return on; }, get playing() { return !!el && !el.paused; }, get volume() { return el ? el.volume : 0; } };
 })();

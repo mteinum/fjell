@@ -20,6 +20,10 @@ const W = opt('width', SIZE), H = opt('height', SIZE), SPEED = opt('speed', 1), 
 const DIST = opt('dist', null), LEAD = opt('lead', 0.6), CRF = opt('crf', 17), SHIFT = opt('shift', 0);   // --shift: flytt modellen ned i bildet
 const str = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : def; };
 const webDir = path.resolve(str('web', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site')));
+// --flight pilot|follow: bare flyging over det ferdige fjellet (cockpit eller følgekamera), fra --from sekunder ut i runden,
+// i --dur sekunder. --pan: blikket går sakte så mange radianer til siden og tilbake. --log: flydata per bilde (til lydsporet).
+const FLIGHT = str('flight', null), LOG = str('log', null);
+const FROM = opt('from', 8), DUR = opt('dur', 6), PAN = opt('pan', 0), DPR = opt('dpr', 1);
 const RIDE = opt('ride', 0);   // --ride: sekunder fra cockpiten i seilflyet til slutt, etter --hold
 const PAGE = str('page', 'stetind/'), STILL = str('still', null), AT = opt('at', 0);   // --at: sekunder etter at fjellet er ferdig
 const out = path.resolve(args[0] ?? 'fjell.mp4');
@@ -62,7 +66,7 @@ const evaluate = async expression => {
   return m.result.result.value;
 };
 // Vindusstørrelsen inkluderer rammer; lås selve visningsflaten til nøyaktig SIZE x SIZE.
-await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: W / DPR, height: H / DPR, deviceScaleFactor: DPR, mobile: false });
 
 let ffmpeg;
 try {
@@ -72,9 +76,32 @@ try {
     await new Promise(r => setTimeout(r, 200));
   }
   await evaluate(`document.querySelector('.hud').hidden = true; document.documentElement.style.overflow = 'hidden';
-    document.getElementById('gl').style.cssText = 'position:fixed;left:0;top:0;width:${W}px;height:${H}px'; 0`);
+    document.getElementById('gl').style.cssText = 'position:fixed;left:0;top:0;width:${W / DPR}px;height:${H / DPR}px'; 0`);
   const length = await evaluate('window.fjellOpptak.lengde');
-  if (STILL) {
+  const writeOut = async (file, url) => (await import('node:fs/promises')).writeFile(path.resolve(file), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+  if (FLIGHT) {
+    const shot = (time, total) => `window.fjellOpptak.bilde(${length}, 0, 1, ${FROM + time}, 0, '${FLIGHT}', ${PAN ? PAN * Math.sin(Math.PI * time / total) ** 2 : 0})`;
+    await evaluate(shot(0, DUR));                    // første bilde setter i gang lasting av fjernterrenget
+    for (let i = 0; !(await evaluate('window.fjellOpptak.horisont')); i++) { if (i > 300) throw new Error('Fjernterrenget ble ikke lastet'); await new Promise(r => setTimeout(r, 200)); }
+    await new Promise(r => setTimeout(r, 300));
+    if (STILL) { await writeOut(STILL, await evaluate(shot(0, DUR))); console.log(`skrev ${path.resolve(STILL)}`); }
+    else {
+      const frames = Math.round(DUR * FPS), log = [];
+      ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
+        '-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out],
+        { stdio: ['pipe', 'inherit', 'inherit'] });
+      const done = new Promise((r, j) => ffmpeg.on('exit', c => c === 0 ? r() : j(new Error('ffmpeg feilet'))));
+      for (let f = 0; f < frames; f++) {
+        const url = await evaluate(shot(f / FPS, DUR));
+        if (LOG) log.push(await evaluate('window.fjellOpptak.fly'));
+        const jpg = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+        if (!ffmpeg.stdin.write(jpg)) await new Promise(r => ffmpeg.stdin.once('drain', r));
+      }
+      ffmpeg.stdin.end(); await done;
+      if (LOG) await (await import('node:fs/promises')).writeFile(path.resolve(LOG), JSON.stringify(log));
+      console.log(`skrev ${out}  (${frames} bilder, ${FLIGHT})`);
+    }
+  } else if (STILL) {
     const url = await evaluate(`window.fjellOpptak.bilde(${length + AT}, 0.1, ${DIST ?? (AT ? 0.8 : 1.12)}, null, ${SHIFT})`);
     const { writeFile } = await import('node:fs/promises');
     await writeFile(path.resolve(STILL), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
