@@ -10,8 +10,11 @@ For hvert fjell: hent høydedata (hvis data/<slug>.npy mangler), bak teksturer,
 skriv site/<slug>/index.html, ta et forsidebilde og lag delingsbildet (og.jpg). Til slutt skrives forsiden.
 """
 import hashlib, html, json, math, os, re, shutil, subprocess, sys
+from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "data", "satellite.json")) as source:
+    SATELLITE = json.load(source)
 PY = sys.executable
 BASE_URL = "https://fjell.teinum.no"
 FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
@@ -79,10 +82,8 @@ def place_en(p):
 def steps(m):
     w, h = m["extent"]
     snow = m["snowline"] < m["peak"]
-    last = ("Til slutt snøfonner i høyden og vann i " if snow else "Til slutt vann i ") + m["water"] + \
-        ". Alt er prosedyrisk, styrt av høyde og helning."
-    last_en = ("Finally, snow patches up high and water in " if snow else "Finally, water in ") + m["en"]["water"] + \
-        ". Everything is procedural, driven by elevation and slope."
+    last = "Bytt mellom sommer og vinter. Dra for å rotere, eller velg Sitt på for å fly."
+    last_en = "Switch between summer and winter. Drag to rotate or choose Ride along to fly."
     nb = [
         {"t": 0.0, "name": "Flatt kart", "text": f"Vi starter med en flat plate på {num(w)} × {num(h)} km."},
         {"t": 0.9, "name": "Laserdata", "text": "Kartverkets laserskannede høydemodell legges på platen. Lyst er høyt, mørkt er lavt, med en høydekurve for hver 100 meter."},
@@ -100,6 +101,29 @@ def steps(m):
         {"t": 16.8, "name": "Snow and water" if snow else "Water", "text": last_en},
     ]
     return {"nb": nb, "en": en}
+
+
+def season_controls(m):
+    slug = m['slug']
+
+    def button(key, nb, en):
+        scene = SATELLITE[slug][key]
+        date = datetime.strptime(scene.split('_')[2], '%Y%m%d').date()
+        path = f'site/{slug}/{key}.webp'
+        if not os.path.isfile(os.path.join(ROOT, path)):
+            raise FileNotFoundError(f"Mangler {path}. Kjør tools/satellite.py {slug}")
+        pressed = 'true' if key == 'summer' else 'false'
+        return (f'<button type="button" aria-pressed="{pressed}" data-season="{key}" '
+                f'data-src="{key}.webp?v={ver(path)}" data-date="{date}">{both(nb, en)}</button>')
+
+    return f"""
+      <div id="seasons">
+        <div role="group" aria-label="Årstid" data-en data-en-aria-label="Season">
+          {button('summer', 'Sommer', 'Summer')}
+          {button('winter', 'Vinter', 'Winter')}
+        </div>
+        <small role="status"></small>
+      </div>"""
 
 
 def mountain_page(m, prev, nxt):
@@ -135,12 +159,22 @@ def mountain_page(m, prev, nxt):
 <div id="status">{both('Laster terreng …', 'Loading terrain …')}</div>
 
 <canvas id="cockpit" hidden></canvas>
-<button id="sound" type="button" aria-pressed="false" hidden data-v="{ver(*LYD)}" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio">{both('Lyd', 'Sound')}</button>
-<button id="musikk-fly" type="button" aria-pressed="false" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span>{both(' Musikk', ' Music')}</button>
-<div id="views" hidden>
-  <button id="pilot" type="button">Cockpit</button>
-  <button id="follow" type="button">{both('Følgekamera', 'Chase cam')}</button>
-  <button id="leave" type="button">{both('Til kartet', 'Exit flight')}</button>
+<div id="flight-tools">
+  <div id="views" hidden>
+    <button id="pilot" type="button">Cockpit</button>
+    <button id="follow" type="button">{both('Følgekamera', 'Chase cam')}</button>
+    <button id="leave" type="button">{both('Til kartet', 'Exit flight')}</button>
+  </div>
+  <div id="flight-audio" role="group" aria-label="Lydvalg" data-en data-en-aria-label="Audio controls">
+    <button id="sound" type="button" aria-pressed="false" hidden data-v="{ver(*LYD)}" title="Lyd i cockpiten: vind, variometer og radio" data-en data-en-title="Cockpit sound: wind, variometer and radio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14"/></svg>
+      {both('Lyd', 'Sound')}
+    </button>
+    <button id="musikk-fly" type="button" aria-pressed="false" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-2v11M9 10l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></svg>
+      {both('Musikk', 'Music')}
+    </button>
+  </div>
 </div>
 <div class="hud">
   <header class="top">
@@ -148,7 +182,7 @@ def mountain_page(m, prev, nxt):
       <h1>{e(m['name'])}</h1>
       <div class="flagg" aria-hidden="true"></div>
       {both(f"<span>{m['height']} moh.</span> · <span>{e(m['place'])}</span> · <span>{dms(m['lat'], m['lon'])}</span> · <span>utsnitt {num(w)} × {num(h)} km</span>",
-            f"<span>{m['height']:,} m</span> · <span>{e(place_en(m['place']))}</span> · <span>{dms(m['lat'], m['lon'])[:-1]}E</span> · <span>area {w} × {h} km</span>", "p")}
+            f"<span>{m['height']:,} m</span> · <span>{e(place_en(m['place']))}</span> · <span>{dms(m['lat'], m['lon'])[:-1]}E</span> · <span>area {w} × {h} km</span>", "p")}{season_controls(m)}
     </div>
     <nav class="nav" aria-label="Flere fjell" data-en data-en-aria-label="More mountains">
       <a href="../{prev['slug']}/" title="{e(prev['name'])}" aria-label="Forrige: {e(prev['name'])}" data-en data-en-aria-label="Previous: {e(prev['name'])}">←</a>
@@ -241,8 +275,8 @@ def front_page(ms):
   <ul class="grid">
 {cards}
   </ul>
-  <footer class="foot">{both(f"{CREDIT}. Innsjøer og navn på dem fra NVE. Fargene er prosedyriske, beregnet fra høyde og helning, og er ikke flyfoto.",
-                              f"{CREDIT_EN}. Lakes and their names from NVE. The colours are procedural, computed from elevation and slope, and are not aerial photos.", "p")}
+  <footer class="foot">{both(f"{CREDIT}. Innsjøer og navn på dem fra NVE. Grunnmodellen får farger fra høyde og helning. Velg sommer eller vinter for å se satellittbilder fra Sentinel-2.",
+                              f"{CREDIT_EN}. Lakes and their names from NVE. The base colours follow elevation and slope. Choose summer or winter to see Sentinel-2 satellite imagery.", "p")}
     <p>{AUTHOR} · {both(SWITCH_NB, SWITCH_EN)}</p></footer>
 </main>
 </body>

@@ -1,0 +1,138 @@
+{
+  "stetind": {
+    "center_utm33": [
+      566151,
+      7562148
+    ],
+    "summer": "S2A_33WWR_20250722_0_L2A",
+    "winter": "S2A_33WWR_20260223_0_L2A"
+  },
+  "trollveggen": {
+    "center_utm33": [
+      127015,
+      6949398
+    ],
+    "summer": "S2A_32VMQ_20250718_1_L2A",
+    "winter": "S2A_32VMQ_20260308_1_L2A"
+  },
+  "segla": {
+    "center_utm33": [
+      601382,
+      7713104
+    ],
+    "summer": "S2C_33WWT_20250706_1_L2A",
+    "winter": "S2A_33WWT_20260220_0_L2A"
+  },
+  "reine": {
+    "center_utm33": [
+      419136,
+      7537995
+    ],
+    "summer": "S2C_32WPA_20250716_1_L2A",
+    "winter": "S2A_33WVR_20260223_0_L2A"
+  },
+  "slogen": {
+    "center_utm33": [
+      67696,
+      6925213
+    ],
+    "summer": "S2C_32VLQ_20250716_0_L2A",
+    "winter": "S2B_32VLQ_20260301_0_L2A"
+  },
+  "store-skagastolstind": {
+    "center_utm33": [
+      120607,
+      6834931
+    ],
+    "summer": "S2C_32VMP_20250825_0_L2A",
+    "winter": "S2C_32VMP_20260125_0_L2A"
+  },
+  "innerdalstarnet": {
+    "center_utm33": [
+      182504,
+      6968073
+    ],
+    "summer": "S2C_32VMQ_20250716_0_L2A",
+    "winter": "S2A_32VMQ_20260308_1_L2A"
+  },
+  "kjerag": {
+    "center_utm33": [
+      17865,
+      6574504
+    ],
+    "summer": "S2A_32VLL_20250817_1_L2A",
+    "winter": "S2C_32VLL_20260320_1_L2A"
+  },
+  "otertind": {
+    "center_utm33": [
+      695227,
+      7686335
+    ],
+    "summer": "S2A_34WDB_20250715_1_L2A",
+    "winter": "S2A_34WDB_20260223_0_L2A"
+  },
+  "hornelen": {
+    "center_utm33": [
+      -11878,
+      6896656
+    ],
+    "summer": "S2C_32VKP_20250712_0_L2A",
+    "winter": "S2C_32VKP_20260122_0_L2A"
+  },
+  "ersfjordtraversen": {
+    "center_utm33": [
+      634044,
+      7737896
+    ],
+    "summer": "S2B_33WXT_20250718_0_L2A",
+    "winter": "S2A_33WXT_20260220_0_L2A"
+  },
+  "hamperokken": {
+    "center_utm33": [
+      669720,
+      7723082
+    ],
+    "summer": "S2B_33WXT_20250718_0_L2A",
+    "winter": "S2A_34WDC_20260223_0_L2A"
+  },
+  "jiehkkevarri": {
+    "center_utm33": [
+      690736,
+      7714301
+    ],
+    "summer": "S2C_33WXT_20250829_0_L2A",
+    "winter": "S2A_34WDC_20260223_0_L2A"
+  },
+  "store-venjetind": {
+    "center_utm33": [
+      131768,
+      6951167
+    ],
+    "summer": "S2A_32VMQ_20250718_1_L2A",
+    "winter": "S2A_32VMQ_20260308_1_L2A"
+  },
+  "sorvaer": {
+    "center_utm33": [
+      759554,
+      7851252
+    ],
+    "summer": "S2B_34WED_20250718_0_L2A",
+    "winter": "S2A_34WED_20260223_0_L2A"
+  },
+  "falketind": {
+    "center_utm33": [
+      131637,
+      6825153
+    ],
+    "summer": "S2C_32VMP_20250825_0_L2A",
+    "winter": "S2B_32VMP_20260127_0_L2A"
+  },
+  "rondslottet": {
+    "center_utm33": [
+      228560,
+      6874423
+    ],
+    "summer": "S2A_32VNP_20250817_2_L2A",
+    "winter": "S2C_32VNP_20260218_0_L2A"
+  }
+}

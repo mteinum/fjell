@@ -9,6 +9,7 @@ Options -Indexes
 
 <IfModule mod_mime.c>
   AddType text/javascript .js
+  AddType image/webp .webp
 </IfModule>
 
 <IfModule mod_deflate.c>
@@ -21,7 +22,7 @@ Options -Indexes
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "\.(js|css|png|jpg|mp3)$">
+  <FilesMatch "\.(js|css|png|jpg|webp|mp3)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
 </IfModule>

@@ -88,6 +88,8 @@ in vec2 vUV;
 in vec3 vWorld;
 out vec4 outColor;
 uniform sampler2D uTerrain;   // RG = høyde, B = solskygge
+uniform sampler2D uSatellite;
+uniform int uSeason;
 uniform sampler2D uDetail;
 uniform sampler2D uMask;      // R = vann, G = omgivelseslys, B = konkavitet
 uniform vec2 uTexSize;
@@ -128,6 +130,10 @@ vec3 distantColor(vec3 world) {
   float snow = smoothstep(uSnowLine-45.,uSnowLine+70.,elevation)*smoothstep(.49,.81,n.y);
   float nearWeight = 1.-smoothstep(3.,10.,length(world-uEye));
   land *= 1. + nearWeight * (.55*(grain-.5) + .78*(detail-.5));
+  if (uSeason == 2) {
+    land *= vec3(.64,.59,.86);
+    snow = smoothstep(.26,.77,n.y + .2*(detail-.5)) * smoothstep(-120.,260.,elevation);
+  }
   land = mix(land,vec3(.86,.90,.96),snow);
   float light = max(dot(n,uSun) + nearWeight*(detail-.5)*.38,0.);
   // Ryggene foran solen stenger for direkte lys i dalbunnen.
@@ -228,7 +234,31 @@ void main() {
   float snowLine = h + (n1 - 0.5) * 260.0 + (n2 - 0.5) * 140.0 + (conc - 0.5) * 380.0 + shade * 110.0;
   float snow = smoothstep(uSnowLine - 45.0, uSnowLine + 45.0, snowLine) * (1.0 - smoothstep(0.34, 0.60, slope));
   float snowCover = snow * reveal(uSnow, n2) * (1.0 - water);
-  col = mix(col, vec3(0.90, 0.94, 1.0), snowCover);
+  if (uSeason == 0) col = mix(col, vec3(0.90, 0.94, 1.0), snowCover);
+  // Sentinel-2 gir farge og snøutbredelse. Demp gamle slagskygger og
+  // behold lokal steinstruktur på flater satellitten ser på skrå.
+  float ice = 0.;
+  if (uSeason != 0 && uSnow > 0.) {
+    float layer = revealSoft(uSnow, n2);
+    vec3 rgb = texture(uSatellite, vUV).rgb;
+    float brightness = dot(rgb, vec3(.25,.6,.15));
+    float winter = uSeason == 2 ? 1. : 0.;
+    float mottling = (n3-.5)*.16 + (d1-.5)*.07*near;
+    float steep = 1.-smoothstep(.37,.79,nTrue.y + mottling + .14*(conc-.5));
+    float white = smoothstep(.40,.82, min(rgb.r,rgb.b)+mottling);
+    float shadedSnow = smoothstep(.24,.56, rgb.b+mottling) * smoothstep(.02,.16,rgb.b-rgb.r);
+    float pack = max(white,shadedSnow);
+    // Fjorden er åpen, høytliggende tjern kan være snødekte.
+    ice = layer * winter * water * smoothstep(15.,80.,h) * smoothstep(.24,.5,brightness);
+    pack *= 1.-steep*(.76+.22*streak);
+    snowCover = max(layer*pack*(1.-water),ice);
+    vec3 albedo = rgb * (.24 + .67*brightness) + vec3(.026,.032,.038);
+    vec3 base = mix(col, vec3(.12,.14,.16)*(.6+.72*n3), winter*.85);
+    float confidence = smoothstep(.015,.17,brightness) * (1.-.93*steep);
+    col = mix(col,mix(base,albedo,.84*confidence),layer);
+    vec3 snowTint = mix(vec3(.36,.47,.63),vec3(.87,.92,.97),brightness);
+    col = mix(col,snowTint*(.84+.20*n3)*mix(.76,1.,ao),snowCover);
+  }
 
   if (near > 0.01) {
     float land = near * (1.0 - water) * (1.0 - 0.88 * snowCover);
@@ -289,7 +319,7 @@ void main() {
            + vec3(0.30, 0.26, 0.20) * 0.10 * amb);
 
   // Vann: mørk fjord med himmelrefleks og solglitter
-  float wk = water * uWater;
+  float wk = water * uWater * (1.-ice);
   if (wk > 0.001) {
     vec3 v = normalize(uEye - vWorld);
     vec2 rip = vec2(noise(w * 90.0 + 3.0), noise(w * 90.0 + 41.0)) - 0.5;
@@ -378,7 +408,7 @@ try {
 } catch (err) { console.error(err); fail(EN ? 'Could not start the graphics on this device.' : 'Kunne ikke starte grafikken på denne enheten.'); return; }
 gl.useProgram(prog);
 const U = {};
-for (const n of ['uTerrain','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'])
+for (const n of ['uTerrain','uSatellite','uSeason','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'])
   U[n] = gl.getUniformLocation(prog, n);
 
 // Himmelretningen hentes fra samme projeksjon som fjellet, også ved krengning.
@@ -601,7 +631,7 @@ void main() {
 }`;
 const TREE_FRAG = `#version 300 es
 precision highp float;
-uniform bool uShade;
+uniform bool uShade, uWinter;
 in vec2 local;
 flat in vec4 traits;
 flat in float side;
@@ -624,6 +654,7 @@ void main() {
   float sun = max(0., .48 + .57*x*side + .32*y - .32*edge) * traits.z;
   vec3 leaf = mix(vec3(.104,.21,.16),vec3(.28,.38,.189),traits.y);
   leaf *= (.73 + sun*.87) * (.72 + grain*.56) * (.7 + .42*y);
+  if (uWinter) leaf = mix(leaf*vec3(.72,.8,.96),vec3(.64,.73,.8),smoothstep(.64,1.24,y+.48*grain));
   if (trunk && y < .22) leaf = vec3(.14,.14,.105);
   outColor = vec4(mix(vec3(.215,.315,.23),leaf,.32+.68*traits.w),1.);
 }`;
@@ -636,7 +667,7 @@ function createForest() {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const uniform = name => gl.getUniformLocation(program, name);
-  const vpLoc = uniform('uVP'), eyeLoc = uniform('uEye'), shadeLoc = uniform('uShade');
+  const vpLoc = uniform('uVP'), eyeLoc = uniform('uEye'), shadeLoc = uniform('uShade'), winterLoc = uniform('uWinter');
   const cells = small ? 176 : 300;
   gl.uniform1i(uniform('uCells'), cells);
   gl.uniform1i(uniform('uTerrain'), 0); gl.uniform1i(uniform('uMask'), 1);
@@ -647,6 +678,7 @@ function createForest() {
     gl.useProgram(program); gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(vpLoc, false, vp); gl.uniform3fv(eyeLoc,eye);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform1i(winterLoc,season === 2);
     gl.uniform1i(shadeLoc,1);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells*cells);
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -674,7 +706,7 @@ gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
 gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
 
-function loadTexture(src, unit, filter) {
+function loadTexture(src, unit, filter, mipmaps = false) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -683,7 +715,8 @@ function loadTexture(src, unit, filter) {
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      if (mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : filter);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -712,7 +745,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
   if (!ready || capturing) return;
   if (playing) { t = Math.min(T_END, t + dt); if (t >= T_END) setPlaying(false); syncUI(); }
-  if (!dragging && !reduced) cam.drift += dt * 0.012;
+  if (!dragging && !reduced && !comparing) cam.drift += dt * 0.012;
   glider.t = (t >= T_END && !reduced) ? glider.t + dt : 0;      // flyr bare over det ferdige fjellet
 
   draw();
@@ -782,6 +815,8 @@ function draw() {
   gl.uniform3fv(U.uShadow, gs ? gs.shadow : [0, 0, 0]);
   gl.uniformMatrix4fv(U.uViewProj, false, vp);
   gl.uniform3fv(U.uEye, eye);
+  gl.uniform1i(U.uSeason, season);
+  gl.uniform1i(U.uSatellite, season ? 4 + season : 0);
   gl.uniform1f(U.uHaze, flying ? 1 : 0);
   gl.uniform1i(U.uExtended, flying && horizonReady ? 1 : 0);
   gl.uniform1i(U.uFarMap, horizonReady ? 3 : 0);
@@ -1073,6 +1108,7 @@ function setRiding(mode) {
   ride.pitch = mode === 'follow' ? -0.09 : -0.08;
   panel.hidden = mode !== 'pilot';
   views.hidden = !mode;
+  if (seasons) document.querySelector(mode ? '#flight-tools' : '.name').append(seasons);
   document.documentElement.classList.toggle('flyr', !!mode);
   if (!mode && window.flightAudio) window.flightAudio.stop();
   rideBtn.setAttribute('aria-pressed', !!mode);
@@ -1158,6 +1194,77 @@ function setPlaying(p) {
 playBtn.addEventListener('click', () => { if (!playing && t >= T_END) t = 0; setPlaying(!playing); syncUI(); });
 scrub.addEventListener('input', () => { t = scrub.value / 1000 * T_END; setPlaying(false); syncUI(); });
 
+// Hent bare valgt årstid. Første gang bygges terrenget opp til sommerbildet.
+const seasons = document.getElementById('seasons');
+let season = 0, comparing = false, loadingSeason = false;
+if (seasons) {
+  const controls = [...seasons.querySelectorAll('button')];
+  const note = seasons.querySelector('small');
+  const maps = new Map();
+  const preference = 'fjell-season';
+  let request = 0;
+  function clearLink() {
+    if (['#summer', '#winter', '#ferdig'].includes(location.hash)) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }
+  async function showSeason(button, { skipIntro = true, remember = true } = {}) {
+    const token = ++request;
+    const { season: key, src, date } = button.dataset;
+    const index = key === 'winter' ? 2 : 1;
+    controls.forEach(b => b.setAttribute('aria-pressed', b === button));
+    if (remember) {
+      try { localStorage.setItem(preference, key); } catch { /* Kun denne siden. */ }
+    }
+    if (skipIntro) {
+      comparing = true;
+      t = T_END; setPlaying(false); syncUI();
+    }
+    loadingSeason = true;
+    note.textContent = EN ? 'Loading Sentinel-2…' : 'Henter Sentinel-2 …';
+    try {
+      if (!maps.has(index)) maps.set(index, loadTexture(src, 4 + index, gl.LINEAR, true));
+      await maps.get(index);
+      if (token !== request) return;
+      const label = new Date(date).toLocaleDateString(EN ? 'en-GB' : 'nb-NO',
+        { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+      season = index;
+      note.textContent = 'Sentinel-2 · ' + label + '\nContains modified Copernicus Sentinel data ' + date.slice(0,4);
+    } catch {
+      maps.delete(index);
+      if (request !== token) return;
+      season = 0;
+      note.textContent = EN ? 'Satellite image unavailable. Try again.' : 'Satellittbildet er utilgjengelig. Prøv igjen.';
+    } finally {
+      if (request === token) loadingSeason = false;
+    }
+  }
+  controls.forEach(button => button.addEventListener('click', () => {
+    clearLink();
+    showSeason(button);
+  }));
+  // Behold årstiden når tidslinjen spilles av på nytt.
+  const reset = () => {
+    comparing = false;
+    clearLink();
+  };
+  stepsEl.addEventListener('click',reset);
+  scrub.addEventListener('input',reset);
+  playBtn.addEventListener('click',reset);
+  const restoreSeason = () => {
+    const linked = controls.find(b => b.dataset.season === location.hash.slice(1));
+    let key;
+    try { key = localStorage.getItem(preference); } catch { /* Bruk sommer. */ }
+    const saved = controls.find(b => b.dataset.season === key);
+    showSeason(linked || saved || controls[0], {
+      skipIntro: !!(linked || saved) || location.hash === '#ferdig',
+      remember: !!linked,
+    });
+  };
+  addEventListener('hashchange', restoreSeason);
+  restoreSeason();
+}
+
 // Én finger (eller mus) roterer, to fingre zoomer ved å knipe.
 const zoom = f => {
   if (riding === 'follow') ride.distance = Math.min(2.2, Math.max(0.5, ride.distance * f));
@@ -1192,7 +1299,6 @@ canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointerc
 for (const g of ['gesturestart', 'gesturechange']) canvas.addEventListener(g, e => e.preventDefault());   // Safari: ikke zoom hele siden
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 
-if (location.hash === '#ferdig') { t = T_END; playing = false; }
 setPlaying(playing); syncUI();
 
 const ver = FJELL.v ? '?v=' + FJELL.v : '';   // sjekksum fra build.py, så Cloudflare aldri gir gamle teksturer
@@ -1212,7 +1318,7 @@ requestAnimationFrame(frame);
 
 // Opptak (tools/record.mjs): tegner ett bestemt tidspunkt og returnerer bildet.
 window.fjellOpptak = {
-  get klar() { return ready; },
+  get klar() { return ready && !loadingSeason; },
   lengde: T_END,
   get horisont() { return horizonReady || !FJELL.horizon; },     // fjernterrenget lastes første gang man flyr
   get fly() { const g = captureFlight; return g ? { speed: g.speed, climb: g.climb, bank: g.r[1] } : null; },

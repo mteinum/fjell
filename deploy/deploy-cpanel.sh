@@ -22,7 +22,7 @@ while [[ "$destination" == */ ]]; do destination=${destination%/}; done
 for f in index.html app.js style.css .htaccess; do [[ -s "$site_dir/$f" ]] || fail "site/$f is missing. Run tools/build.py."; done
 for page in "$site_dir"/*/index.html; do
   d=${page%/index.html}
-  for f in terrain.png mask.png thumb.jpg; do [[ -s "$d/$f" ]] || fail "${d##*/}/$f is missing."; done
+  for f in terrain.png mask.png thumb.jpg summer.webp winter.webp; do [[ -s "$d/$f" ]] || fail "${d##*/}/$f is missing."; done
 done
 
 umask 077

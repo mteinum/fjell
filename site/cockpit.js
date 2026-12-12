@@ -51,65 +51,94 @@ function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, 
     glare.addColorStop(0,'#fff4d659'); glare.addColorStop(.26,'#ffe8c31a'); glare.addColorStop(1,'#e0eaff00');
     c.fillStyle = glare; c.fillRect(0,0,w,h);
   }
-  // Detaljer langs hettekarmen på hver side: karmlist med nagler, polstret sidevegg med søm,
-  // et håndtak og et skilt. Karmen følger samme kurve som skrogkanten under.
+  // Spakene ligger parallelt med karmen. Samme mål på begge sider,
+  // men teksten må leses riktig vei også når venstre side speilvendes.
+  function handle(side) {
+    const red = side > 0;
+    rect(-79, -18, 158, 43, 14, '#01030799');
+    rect(-78, -21, 156, 42, 13, metal(-21, 21, '#718293', '#212e3b', '#080e15'), '#03070b');
+    rect(-76, -19, 152, 38, 11, metal(-19, 19, '#303f4d', '#19232d', '#101923'));
+    screw(-68, 0, 3.4); screw(68, 0, 3.4);
+
+    // Merking, retningspil og innfelt føringsskinne.
+    c.save(); c.translate(-40, 0); c.scale(side, 1);
+    text(red ? 'CANOPY' : 'AIRBRAKE', 0, -4, 8.5, '#e3e7e6');
+    c.scale(side, 1);
+    shape('M-16 6 L-9 2 L-9 5 H13 V7 H-9 V10Z', red ? '#ff7962' : '#7dbbff');
+    c.restore();
+    rect(-14, -9, 73, 19, 9, metal(-9, 10, '#05090e', '#657485'));
+    rect(-13, -8, 71, 16, 8, '#02060b');
+    rect(-9, -2, 51, 6, 3, metal(-2, 4, '#586675', '#e9f2f3', '#495664', '#131f28'));
+    for (let i = 0; i <= 8; i++) {
+      c.fillStyle = i % 4 === 0 ? '#b8c3cc' : '#758290';
+      c.fillRect(-5 + i * 7, -12, 1, i % 4 === 0 ? -4 : -2);
+    }
+
+    // Gummigrep med lysrefleks, riller og metallkrage.
+    rect(9, -8, 50, 26, 12, '#0008');
+    rect(8, -8, 15, 16, 4, metal(-8, 8, '#41525f', '#f1f5fa', '#77858e', '#18202a'));
+    rect(13, -10, 10, 20, 4, metal(-10, 10, '#788390', '#171e24', '#05090d'));
+    const grip = red
+      ? metal(-12, 12, '#ffac83', '#eb462b', '#bd2116', '#750e0a', '#420b0c')
+      : metal(-12, 12, '#99d2ff', '#357fd9', '#1854ac', '#0d3373', '#0b1a3e');
+    rect(16, -12, 41, 24, 9, grip, '#060a1088');
+    rect(21, -10, 29, 3, 1.5, '#ffffff38');
+    for (let x = 24; x <= 44; x += 4) {
+      rect(x, -8, 1.5, 17, .75, '#140f1b4d');
+      rect(x + 1.5, -8, .8, 16, .4, '#ffffff30');
+    }
+  }
+
+  // Karm, gummipakning og polstret sidevegg følger én felles kurve.
   function sideDetail(side) {
-    const u = Math.max(.6, Math.min(1.6, Math.min(w, h) / 800));
+    const u = Math.min(1.65, w / 1570, h / 900);
     const P = [[.16 * w, 0], [.48 * w, -.05 * h], [.51 * w, -.31 * h]];
-    const at = (t, inset = 0) => {          // punkt på karmkurven, flyttet «inset» piksler inn i cockpiten
+    const at = (t, inset = 0) => {
       const k = 1 - t, x = k*k*P[0][0] + 2*k*t*P[1][0] + t*t*P[2][0], y = k*k*P[0][1] + 2*k*t*P[1][1] + t*t*P[2][1];
       const dx = 2*k*(P[1][0]-P[0][0]) + 2*t*(P[2][0]-P[1][0]), dy = 2*k*(P[1][1]-P[0][1]) + 2*t*(P[2][1]-P[1][1]), l = Math.hypot(dx, dy);
-      return [x - dy / l * inset, y + dx / l * inset, Math.atan2(dy, dx)];
-    };
-    const line = (inset, from = 0, to = 1) => {
-      c.beginPath();
-      for (let i = 0; i <= 28; i++) { const [x, y] = at(from + (to - from) * i / 28, inset); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      return [x - dy / l * inset * u, y + dx / l * inset * u, Math.atan2(dy, dx)];
     };
     c.save(); c.translate(w / 2, h); c.scale(side, 1);
-    c.lineCap = 'round';
-    // Sideveggen: lysere oppe ved karmen der dagslyset faller inn
     c.save();
-    c.beginPath(); c.moveTo(P[0][0], 0); c.quadraticCurveTo(P[1][0], P[1][1], P[2][0], P[2][1]); c.lineTo(.53 * w, 0); c.closePath(); c.clip();
-    const wall = c.createLinearGradient(0, -.3 * h, 0, 0);
-    wall.addColorStop(0, '#22364a'); wall.addColorStop(.55, '#122131'); wall.addColorStop(1, '#070e17');
-    c.fillStyle = wall; c.fillRect(0, -.35 * h, .53 * w, .35 * h);
-    // Karmlist med tetningslist
-    line(13 * u); c.strokeStyle = '#2b3f52'; c.lineWidth = 15 * u; c.stroke();
-    line(1.5 * u); c.strokeStyle = '#8ba3b3'; c.lineWidth = 4 * u; c.stroke();      // lys kant mot pleksiglasset
-    line(6 * u); c.strokeStyle = '#0a1420'; c.lineWidth = 2.5 * u; c.stroke();
-    line(20.5 * u); c.strokeStyle = '#4c6377'; c.lineWidth = 1.2 * u; c.stroke();
-    line(22 * u); c.strokeStyle = '#04090f'; c.lineWidth = 2 * u; c.stroke();
-    // Polstring: to sømmer med sting
-    c.setLineDash([5 * u, 4 * u]);
-    line(38 * u); c.strokeStyle = '#51687c'; c.lineWidth = 1.1 * u; c.stroke();
-    line(78 * u, .25); c.strokeStyle = '#3a4f62'; c.stroke();
-    c.setLineDash([]);
-    line(41 * u); c.strokeStyle = '#03070c88'; c.lineWidth = 2.5 * u; c.stroke();
-    // Nagler i karmlista
-    for (let t = .2; t < .99; t += .075) {
-      const [x, y] = at(t, 13 * u);
-      disk(x + .6 * u, y + .8 * u, 3.4 * u, '#04080d');
-      disk(x, y, 2.8 * u, '#6f8496'); disk(x - .7 * u, y - .7 * u, 1.2 * u, '#c3d3df');
+    c.beginPath(); c.moveTo(...P[0]); c.quadraticCurveTo(...P[1], ...P[2]);
+    c.lineTo(.53 * w, 0); c.closePath(); c.clip();
+    c.fillStyle = metal(-.3 * h, 0, '#344859', '#182532', '#070e17');
+    c.fillRect(0, -.35 * h, .53 * w, .35 * h);
+    // Flere strøk langs samme kant gir et avrundet tverrsnitt.
+    const edge = new Path2D();
+    edge.moveTo(...P[0]); edge.quadraticCurveTo(...P[1], ...P[2]);
+    function band(depth, color) {
+      c.lineWidth = 2 * depth * u; c.strokeStyle = color; c.stroke(edge);
     }
-    // Håndtak: rødt hettenødutløs på høyre side, blått luftbremshåndtak på venstre
-    const [hx, hy, ha] = at(.64, 56 * u);
-    c.save(); c.translate(hx, hy); c.rotate(ha);
-    c.fillStyle = '#04080d'; c.beginPath(); c.roundRect(-34 * u, -5 * u, 68 * u, 13 * u, 6 * u); c.fill();       // spor
-    c.fillStyle = '#7d8b96'; c.fillRect(-26 * u, -1.5 * u, 30 * u, 4 * u);                                          // stang
-    const grip = c.createLinearGradient(0, -8 * u, 0, 9 * u);
-    if (side > 0) { grip.addColorStop(0, '#f0705c'); grip.addColorStop(.5, '#c5281f'); grip.addColorStop(1, '#6d0f0c'); }
-    else { grip.addColorStop(0, '#6aa3e6'); grip.addColorStop(.5, '#2460ad'); grip.addColorStop(1, '#0f2c57'); }
-    c.fillStyle = grip; c.beginPath(); c.roundRect(2 * u, -8 * u, 30 * u, 17 * u, 7 * u); c.fill();
-    c.strokeStyle = '#ffffff40'; c.lineWidth = u; c.beginPath(); c.moveTo(8 * u, -5 * u); c.lineTo(26 * u, -5 * u); c.stroke();
-    c.restore();
-    // Skilt ved håndtaket (for lite til å leses, som i et ekte fly sett herfra)
-    const [sx, sy, sa] = at(.46, 60 * u);
-    c.save(); c.translate(sx, sy); c.rotate(sa);
-    c.fillStyle = side > 0 ? '#b8382e' : '#d9dfd6'; c.beginPath(); c.roundRect(-22 * u, -8 * u, 44 * u, 16 * u, 2 * u); c.fill();
-    c.fillStyle = side > 0 ? '#f6e9e2' : '#1a2630';
-    for (const [x, y, l] of [[-17, -4, 34], [-17, 0, 26], [-17, 4, 30]]) c.fillRect(x * u, (y - .8) * u, l * u, 1.6 * u);
-    disk(-19.5 * u, -5.5 * u, 1 * u, '#0008'); disk(19.5 * u, 5.5 * u, 1 * u, '#0008');
-    c.restore();
+    band(87, '#05090e');
+    band(84, '#2c3d4d');
+    band(82, metal(-.23 * h, 0, '#304355', '#111d29', '#0a131d'));
+    band(33, '#080f18');
+    band(31, '#465668');
+    band(29, '#233241');
+    band(26, '#080d14');
+    band(22, '#627589');
+    band(21, metal(-.25 * h, 0, '#52687b', '#263847', '#172432'));
+    band(8, '#0b1118');
+    band(5, '#26333f');
+    band(3, '#99acba');
+    band(1, '#d2e2eb');
+    for (let t = .22; t < .99; t += .087) {
+      const [x, y] = at(t, 14);
+      c.save(); c.translate(x, y); c.scale(u, u);
+      screw(0, 0, 3.2);
+      c.restore();
+    }
+    // På smale skjermer dekker instrumentpanelet sidekonsollene.
+    if (w > h && u > .34) {
+      const [x, y, angle] = at(.55, 53);
+      c.save(); c.translate(x, y); c.rotate(angle); c.scale(u, u);
+      handle(side);
+      c.restore();
+    }
+    const light = daylight * (.5 + .5 * sideLight * side);
+    c.fillStyle = metal(-.23 * h, 0, 'rgba(255,236,200,' + .14 * light + ')', '#03081718', '#02061155');
+    c.fillRect(0, -.35 * h, .53 * w, .35 * h);
     c.restore();
     // Lufteluke i pleksiglasset på venstre side
     if (side < 0) {
@@ -124,8 +153,6 @@ function drawCockpit(canvas, flight, view, fov, dpr, en, terrain, ground, time, 
   // Svake speilinger og skrogkant i pleksiglasset.
   for (const side of [-1, 1]) {
     c.save(); c.translate(w / 2, h); c.scale(side * w, h);
-    shape('M .16 0 Q .48 -.05 .51 -.31 L .52 0Z', '#0c1823');
-    shape('M .16 0 Q .48 -.05 .51 -.31 Q .48 -.02 .23 0Z', '#819bab');
     shape('M .43 -.03 Q .495 -.15 .505 -.65 Q .51 -.17 .43 -.03', '#d5efff30');
     c.restore();
     sideDetail(side);
