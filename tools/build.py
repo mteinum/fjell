@@ -103,6 +103,7 @@ def mountain_page(m, prev, nxt):
     w, h = m["extent"]
     cfg = {"extent": m["extent"], "peak": m["peak"], "low": m["low"], "labels": m["labels"], "ride": bool(m.get("ride")), "sunAz": m["sunAz"], "sunEl": m["sunEl"],
            "treeline": m["treeline"], "snowline": m["snowline"],
+           "horizon": ver(f"site/{m['slug']}/horizon.png") if os.path.exists(os.path.join(ROOT, "site", m["slug"], "horizon.png")) else None,
            "camAz": round(math.radians(180 - m["camFrom"]) % (2 * math.pi), 3),
            "v": ver(f"site/{m['slug']}/terrain.png", f"site/{m['slug']}/mask.png"), "steps": steps(m)}
     res = m["extent"][0] * 1000 / 2000
@@ -130,6 +131,12 @@ def mountain_page(m, prev, nxt):
 <canvas id="gl" aria-label="3D-modell av {e(m['name'])} bygget fra Kartverkets laserdata. Dra for å rotere, rull for å zoome." data-en data-en-aria-label="3D model of {e(m['name'])} built from the Norwegian Mapping Authority's laser data. Drag to rotate, scroll to zoom."></canvas>
 <div id="status">{both('Laster terreng …', 'Loading terrain …')}</div>
 
+<canvas id="cockpit" hidden></canvas>
+<div id="views" hidden>
+  <button id="pilot" type="button">Cockpit</button>
+  <button id="follow" type="button">{both('Følgekamera', 'Chase cam')}</button>
+  <button id="leave" type="button">{both('Til kartet', 'Exit flight')}</button>
+</div>
 <div class="hud">
   <header class="top">
     <div class="name">
@@ -160,6 +167,7 @@ def mountain_page(m, prev, nxt):
 </div>
 
 <script>window.FJELL = {json.dumps(cfg, ensure_ascii=False)};</script>
+<script src="../cockpit.js?v={ver('web/cockpit.js')}"></script>
 <script src="../app.js?v={ver('web/app.js')}"></script>
 </body>
 </html>
@@ -170,7 +178,7 @@ def front_page(ms):
     cards = "\n".join(f"""    <li><a class="card" href="{m['slug']}/">
       <img src="{m['slug']}/thumb.jpg?v={ver(f"site/{m['slug']}/thumb.jpg")}" alt="3D-modell av {e(m['name'])}" data-en data-en-alt="3D model of {e(m['name'])}" width="900" height="900" loading="lazy">
       <div class="card-text">
-        <h2>{e(m['name'])}</h2>
+        <h3>{e(m['name'])}</h3>
         {both(f"{m['height']} moh. · {e(m['place'])}", f"{m['height']:,} m · {e(place_en(m['place']))}", "p", "meta")}
         {both(e(m['blurb']), e(m['en']['blurb']), "p")}
       </div>
@@ -197,12 +205,32 @@ def front_page(ms):
 </head>
 <body class="forside">
 <main class="wrap">
-  <header class="intro">
-    <h1>{both('Norske fjell fra laserdata', 'Norwegian mountains from laser data')}</h1>
-    <div class="flagg" aria-hidden="true"></div>
-    {both(f"{len(ms)} fjell i sann målestokk, bygget fra Kartverkets laserskannede høydemodell. Hver modell starter som et flatt kart og får relieff, vegetasjon, berg, snø og vann lagt på steg for steg. Velg et fjell, og dra for å se det fra alle kanter.",
-          f"{len(ms)} mountains at true scale, built from the Norwegian Mapping Authority's laser-scanned elevation model. Each model starts as a flat map and gains relief, vegetation, rock, snow and water step by step. Pick a mountain, and drag to see it from every side.", "p")}
+  <header class="mast">
+    <strong><svg width="43" height="30" viewBox="0 0 43 30" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <path d="M2 26 17 4l6 9 4-6 14 19H2Zm12 0 9-13m-5 7 5 6m4-10 7 10"/>
+    </svg> Fjell</strong>
+    <div class="language"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="10" cy="10" r="9"/><ellipse cx="10" cy="10" rx="4" ry="9"/><path d="M1 10h18"/>
+    </svg>{both(SWITCH_NB, SWITCH_EN)}</div>
   </header>
+  <section class="intro">
+    <div class="copy">
+      <div class="kicker">{both('Interaktivt 3D-atlas', 'Interactive 3D atlas')}</div>
+      <h1>{both('Norske<br>fjell', 'Norwegian<br>mountains')}</h1>
+      <div class="flagg" aria-hidden="true"></div>
+      {both(f"{len(ms)} fjell i sann målestokk. Se hvordan Kartverkets laserdata blir til levende landskap, lag for lag.",
+            f"Explore {len(ms)} mountains at true scale. Watch laser scans from the Norwegian Mapping Authority become landscapes, layer by layer.", "p")}
+      <a class="launch" href="stetind/">{both('Utforsk Stetind', 'Explore Stetind')} <span aria-hidden="true">↗</span></a>
+    </div>
+    <a class="feature" href="stetind/">
+      <img src="stetind/thumb.jpg?v={ver('site/stetind/thumb.jpg')}" alt="" width="1600" height="1600" fetchpriority="high">
+      <span class="pin">Stetind <small>{both('1392 moh.', '1,392 m')}</small></span>
+    </a>
+  </section>
+  <div class="collection">
+    <h2>{both('Alle fjell', 'All mountains')} <sup>{len(ms):02}</sup></h2>
+    <span aria-hidden="true">↓</span>
+  </div>
   <ul class="grid">
 {cards}
   </ul>
@@ -265,7 +293,7 @@ def main():
         m["labels"] = labels.get(slug, [])
         m["low"] = lows.get(slug, 0)   # laveste punkt i utsnittet: bunnen av gråtoneskalaen i steg 2
 
-    for f in ("app.js", "style.css"):
+    for f in ("app.js", "cockpit.js", "style.css", "contours.svg"):
         shutil.copy(os.path.join(ROOT, "web", f), os.path.join(ROOT, "site", f))
     shutil.copy(os.path.join(ROOT, "deploy", "htaccess"), os.path.join(ROOT, "site", ".htaccess"))
 
@@ -281,7 +309,7 @@ def main():
         for m in ms:
             if not args or m["slug"] in args:
                 print(f"[{m['slug']}] forsidebilde …", flush=True)
-                run("node", "tools/record.mjs", "--web", "site", "--page", f"{m['slug']}/", "--still", f"site/{m['slug']}/thumb.jpg", "--size", "900")
+                run("node", "tools/record.mjs", "--web", "site", "--page", f"{m['slug']}/", "--still", f"site/{m['slug']}/thumb.jpg", "--size", "1600" if m["slug"] == "stetind" else "900")
         print("delingsbilder …", flush=True)
         run(PY, "tools/og.py", *args)   # og.jpg per fjell + forsiden
         write_pages()   # sidene lenker til bildene med sjekksum
