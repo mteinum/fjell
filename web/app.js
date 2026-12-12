@@ -895,7 +895,7 @@ function frame(now) {
     daylightPosition += Math.sign(target-daylightPosition)*Math.min(Math.abs(target-daylightPosition), dt*.85);
   }
   if (playing) { t = Math.min(T_END, t + dt); if (t >= T_END) setPlaying(false); syncUI(); }
-  if (!dragging && !reduced && !comparing) cam.drift += dt * 0.012;
+  if (!dragging && !reduced) cam.drift += dt * 0.012;        // fjellet dreier sakte hele tiden, også med sommer- eller vinterbilde
   glider.t = (t >= T_END && !reduced) ? glider.t + dt : 0;      // flyr bare over det ferdige fjellet
 
   draw();
@@ -1372,7 +1372,7 @@ scrub.addEventListener('input', () => { t = scrub.value / 1000 * T_END; setPlayi
 
 // Hent bare valgt årstid. Første gang bygges terrenget opp til sommerbildet.
 const seasons = document.getElementById('seasons');
-let season = 0, comparing = false, loadingSeason = false;
+let season = 0, loadingSeason = false;
 if (seasons) {
   const controls = [...seasons.querySelectorAll('button')];
   const note = seasons.querySelector('small');
@@ -1392,10 +1392,7 @@ if (seasons) {
     if (remember) {
       try { localStorage.setItem(preference, key); } catch { /* Kun denne siden. */ }
     }
-    if (skipIntro) {
-      comparing = true;
-      t = T_END; setPlaying(false); syncUI();
-    }
+    if (skipIntro) { t = T_END; setPlaying(false); syncUI(); }
     loadingSeason = true;
     note.textContent = EN ? 'Loading Sentinel-2…' : 'Henter Sentinel-2 …';
     try {
@@ -1421,10 +1418,7 @@ if (seasons) {
     showSeason(button);
   }));
   // Behold årstiden når tidslinjen spilles av på nytt.
-  const reset = () => {
-    comparing = false;
-    clearLink();
-  };
+  const reset = () => clearLink();
   stepsEl.addEventListener('click',reset);
   scrub.addEventListener('input',reset);
   playBtn.addEventListener('click',reset);
@@ -1472,7 +1466,7 @@ const endDrag = e => {
   fingers.delete(e.pointerId); pinch = 0; dragging = fingers.size > 0;
   if (fingers.size === 1) { const f = [...fingers.values()][0]; px = f.x; py = f.y; }   // fortsett rotasjonen uten hopp
 };
-canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, endDrag);   // mister vi pekeren uten «opp», skal ikke fjellet bli stående
 for (const g of ['gesturestart', 'gesturechange']) canvas.addEventListener(g, e => e.preventDefault());   // Safari: ikke zoom hele siden
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 
