@@ -246,7 +246,7 @@ html:not(.har-lyd) #sound { display: none; }
 }
 #seasons button:hover { background: #ffffff20; }
 #seasons button[aria-pressed=true] { color: #131d10; background: #d0f782; }
-#seasons small:not(:empty) {
+#seasons #sat-note:not(:empty) {
   display: block; width: fit-content; padding: .3rem .55rem; margin-top: .3rem;
   white-space: pre-line; background: #071016d9; border-radius: 5px; color: #edf2f4;
   font: .68rem/1.4 var(--body);
@@ -258,18 +258,18 @@ html:not(.har-lyd) #sound { display: none; }
   #flight-audio button { justify-content: center; width: 2.5rem; height: 2.5rem; padding: 0; }
   #flight-audio button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #seasons button { padding: .54rem .8rem; }
-  #flight-tools #seasons small:not(:empty) { font-size: .62rem; }
+  #flight-tools #seasons #sat-note:not(:empty) { font-size: .62rem; }
 }
 @media(min-width: 620px) and (max-width: 800px) {
   #views button { padding-inline: .65rem; font-size: .8rem; }
-  #flight-tools #seasons small:not(:empty) { margin-top: .6rem; position: absolute; width: max-content; }
+  #flight-tools #seasons #sat-note:not(:empty) { margin-top: .6rem; position: absolute; width: max-content; }
 }
 @media(max-width: 619px) {
   html.flyr #flight-tools { grid-template-columns: auto auto; justify-content: center; gap: .45rem; }
   #views { grid-area: 1 / 1 / 2 / 3; justify-self: center; }
   #flight-tools #seasons { grid-area: 2 / 1; justify-self: end; align-self: center; }
   #flight-audio { grid-area: 2 / 2; justify-self: start; }
-  #flight-tools #seasons small:not(:empty) {
+  #flight-tools #seasons #sat-note:not(:empty) {
     position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content;
     max-width: 100%; text-align: center;
   }
@@ -308,3 +308,22 @@ html:not(.har-lyd) #sound { display: none; }
   font: 500 .6875rem var(--mono); color: #d0f782; background: #10181ddd; border: 1px solid #ffffff42; border-radius: 2px; padding: .4rem .5rem;
   font-variant-numeric: tabular-nums; white-space: pre; line-height: 1.5; max-width: calc(100vw - 32px); overflow: hidden;
 }
+/* Ferdig bygget: tidslinja ryddes bort, så fjellet og seilflyet får stå alene */
+#igjen { display: none; }
+html.ferdig #igjen { display: block; }
+html.ferdig .steps, html.ferdig #play, html.ferdig #scrub, html.ferdig .caption { display: none; }
+#igjen {
+  flex: none; font: 500 0.75rem/1 var(--body); color: var(--lichen); cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 0.45rem 0.6rem;
+}
+#igjen:hover { color: var(--granite); border-color: var(--lichen); }
+#sat-note:empty, .name #sat-note { display: none !important; }      /* på kartet står kildelinja i bunnteksten */
+.credit .sat { white-space: normal; }
+/* Skjermsparer: uten bevegelse tones alt utenom navnet og nøkkeltallene bort */
+.build, .nav, #seasons, .name p, #flight-tools, .fps { transition: opacity .5s; }
+html.rolig .build, html.rolig .nav, html.rolig #seasons, html.rolig #flight-tools {
+  opacity: 0; pointer-events: none; transition: opacity 1.6s;
+}
+html.rolig .name h1, html.rolig .name .flagg, html.rolig .name p { opacity: .7; transition: opacity 1.6s; }
+html.rolig, html.rolig canvas#gl { cursor: none; }
+@media (prefers-reduced-motion: reduce) { .build, .nav, #seasons, .name p, #flight-tools { transition: none; } }

@@ -1440,19 +1440,41 @@ function syncUI() {
   [...stepsEl.querySelectorAll('button')].forEach((b, i) => i === cur ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
   captionEl.innerHTML = '<b>' + STEPS[cur].name + '.</b>' + STEPS[cur].text;
 }
+// Når modellen er ferdig bygget, ryddes tidslinja bort: bare fjellet, seilflyet og noen få knapper står igjen.
+// «Bygg opp på nytt» henter den tilbake.
 function setPlaying(p) {
   playing = p; playBtn.innerHTML = p ? ICON.pause : ICON.play;
+  document.documentElement.classList.toggle('ferdig', !p && t >= T_END);
   playBtn.setAttribute('aria-label', p ? 'Pause' : (t >= T_END ? (EN ? 'Play from the start' : 'Spill av fra start') : (EN ? 'Play' : 'Spill av')));
 }
 playBtn.addEventListener('click', () => { if (!playing && t >= T_END) t = 0; setPlaying(!playing); syncUI(); });
 scrub.addEventListener('input', () => { t = scrub.value / 1000 * T_END; setPlaying(false); syncUI(); });
+document.getElementById('igjen').addEventListener('click', () => { playBtn.click(); playBtn.focus({ preventScroll: true }); });
+
+// Skjermsparer: etter noen sekunder uten bevegelse tones knapper og tekst bort, og kommer tilbake når man rører noe.
+let idleTimer = 0;
+function awake() {
+  document.documentElement.classList.remove('rolig');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const busy = document.activeElement && document.activeElement.matches('select, input');
+    if (document.documentElement.classList.contains('ferdig') && !busy) document.documentElement.classList.add('rolig');
+    else awake();
+  }, 5000);
+}
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(type, awake, { passive: true });
+awake();
 
 // Hent bare valgt årstid. Første gang bygges terrenget opp til sommerbildet.
 const seasons = document.getElementById('seasons');
 let season = 0, loadingSeason = false;
 if (seasons) {
   const controls = [...seasons.querySelectorAll('button')];
-  const note = seasons.querySelector('small');
+  // Kildelinja for satellittbildet står sist i bunnteksten på kartet, og under årstidsvalget i flyet.
+  const note = { set textContent(text) {
+    document.getElementById('sat-note').textContent = text;
+    for (const el of document.querySelectorAll('.credit .sat')) el.textContent = text ? ' · ' + text : '';
+  } };
   const maps = new Map();
   const preference = 'fjell-season';
   let request = 0;
@@ -1480,7 +1502,7 @@ if (seasons) {
         { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
       season = index;
       if (riding || captureRide) loadRegion(season);
-      note.textContent = 'Sentinel-2 · ' + label + '\nContains modified Copernicus Sentinel data ' + date.slice(0,4);
+      note.textContent = 'Sentinel-2 · ' + label + ' · Contains modified Copernicus Sentinel data ' + date.slice(0,4);
     } catch {
       maps.delete(index);
       if (request !== token) return;
@@ -1505,7 +1527,7 @@ if (seasons) {
     try { key = localStorage.getItem(preference); } catch { /* Bruk sommer. */ }
     const saved = controls.find(b => b.dataset.season === key);
     showSeason(linked || saved || controls[0], {
-      skipIntro: !!(linked || saved) || location.hash === '#ferdig',
+      skipIntro: !!linked || location.hash === '#ferdig',     // et lagret årstidsvalg skal ikke hoppe over byggingen; bare en lenke rett til resultatet gjør det
       remember: !!linked,
     });
   };

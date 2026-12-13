@@ -122,7 +122,7 @@ def season_controls(m):
           {button('summer', 'Sommer', 'Summer')}
           {button('winter', 'Vinter', 'Winter')}
         </div>
-        <small role="status"></small>
+        <small id="sat-note" role="status"></small>
       </div>"""
 
 
@@ -214,12 +214,13 @@ def mountain_page(m, prev, nxt):
     <div class="transport">
       <button id="play" type="button" aria-label="Pause"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje for byggingen" data-en data-en-aria-label="Build timeline">
+      <button id="igjen" type="button" title="Vis hvordan modellen bygges opp" data-en data-en-title="Show how the model is built">{both('Bygg opp på nytt', 'Replay build')}</button>
       <button id="sitt" type="button" aria-pressed="false" hidden title="Se utsikten fra seilflyet" data-en data-en-title="See the view from the sailplane">{both('Sitt på', 'Ride along')}</button>
       <button id="musikk" type="button" aria-pressed="false" data-v="{ver('web/lyd/musikk.mp3')}" title="Rolig musikk av/på" data-en data-en-title="Calm music on/off"><span aria-hidden="true">♪</span><span class="tekst">{both(' Musikk', ' Music')}</span></button>
       <button id="navn" type="button" aria-pressed="false" hidden title="Vis navn på vann" data-en data-en-title="Show lake names">{both('Navn', 'Names')}</button>
     </div>
-    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}{sources}",
-          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Lakes: NVE. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}{sources}", "p", "credit")}
+    {both(f"{CREDIT}<span class='ekstra'>, nedsamplet til {num(round(res, 1)).replace(',0', '')} m. Innsjøer: NVE. Dra for å rotere, rull for å zoome.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_NB}{sources}<span class='sat'></span>",
+          f"{CREDIT_EN}<span class='ekstra'>, downsampled to {str(round(res, 1)).replace('.0', '')} m. Lakes: NVE. Drag to rotate, scroll to zoom.</span><span class='kort'> ·</span> <span>{AUTHOR}</span> · {SWITCH_EN}{sources}<span class='sat'></span>", "p", "credit")}
   </section>
 </div>
 
