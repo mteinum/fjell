@@ -921,6 +921,7 @@ const pace = { mode: '', times: [], skip: 0 };
 function adapt(ms) {
   const mode = riding ? 'fly' : 'map';
   if (mode !== pace.mode || document.hidden) { pace.mode = mode; pace.times = []; pace.skip = 90; return; }   // nye teksturer og shadere lastes: ikke mål ennå
+  if (riding && (!horizonReady || regionLoading.size)) { pace.times = []; pace.skip = 150; return; }   // fjernterreng og satellittbilde pakkes ut: hakkingen der sier ingenting om maskinen
   if (pace.skip > 0) { pace.skip--; return; }
   if (ms > 250) return;                                    // fanen har vært i bakgrunnen
   pace.times.push(ms);
@@ -931,13 +932,22 @@ function adapt(ms) {
 }
 // Måler: legg ?fps til adressen for å se bilder per sekund, tegnet oppløsning og kvalitetsnivå.
 const meter = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fps' })) : null;
-const tally = { frames: 0, since: 0, worst: 0 };
-function showPace(now, ms) {
-  tally.frames++; tally.worst = Math.max(tally.worst, ms);
+// Linje 1: bilder per sekund, tegnetid per bilde (snitt og tregeste), tegnet oppløsning og kvalitetsnivå.
+// Linje 2: grafikkort, pikseltetthet og om kantutjevning er på.
+// Fps stopper på skjermens oppdateringsfrekvens. Tegnetiden viser hvor mye maskinen har å gå på: den måles
+// ved å vente til grafikkortet er ferdig med bildet, noe som bare gjøres når måleren er på.
+const tally = { frames: 0, since: 0, worst: 0, cost: 0, slowest: 0 }, probe = new Uint8Array(4);
+const machine = () => {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1');
+  return `${gpu}\n${(window.devicePixelRatio || 1).toFixed(2).replace(/\.?0+$/, '')}× piksler · kantutjevning ${gl.getContextAttributes().antialias ? 'på' : 'av'}`;
+};
+function showPace(now, ms, cost) {
+  tally.frames++; tally.worst = Math.max(tally.worst, ms); tally.cost += cost; tally.slowest = Math.max(tally.slowest, cost);
   if (now - tally.since < 500) return;
   const fps = tally.frames * 1000 / (now - tally.since);
-  meter.textContent = `${fps.toFixed(0)} fps · tregeste ${tally.worst.toFixed(0)} ms · ${canvas.width}×${canvas.height} · ${Math.round(quality[riding ? 'fly' : 'map'] * 100)} %`;
-  tally.frames = 0; tally.since = now; tally.worst = 0;
+  meter.textContent = `${fps.toFixed(0)} fps · tegnetid ${(tally.cost / tally.frames).toFixed(1)} ms (tregeste ${tally.slowest.toFixed(0)}) · ${canvas.width}×${canvas.height} · ${Math.round(quality[riding ? 'fly' : 'map'] * 100)} %\n${machine()}`;
+  tally.frames = 0; tally.since = now; tally.worst = 0; tally.cost = 0; tally.slowest = 0;
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -945,7 +955,6 @@ function frame(now) {
   const dt = Math.min(0.05, elapsed / 1000 || 0); last = now;
   if (!ready || capturing) return;
   adapt(elapsed);
-  if (meter) showPace(now, elapsed);
   if (daylightSelect && riding) {
     const target = daylightModes[daylightSelect.value];
     daylightPosition += Math.sign(target-daylightPosition)*Math.min(Math.abs(target-daylightPosition), dt*.85);
@@ -954,7 +963,10 @@ function frame(now) {
   if (!dragging && !reduced) cam.drift += dt * 0.012;        // fjellet dreier sakte hele tiden, også med sommer- eller vinterbilde
   glider.t = (t >= T_END && !reduced) ? glider.t + dt : 0;      // flyr bare over det ferdige fjellet
 
-  draw();
+  if (!meter) { draw(); return; }
+  const begun = performance.now();
+  draw(); gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);   // å lese en piksel tvinger nettleseren til å vente på grafikkortet
+  showPace(now, elapsed, performance.now() - begun);
 }
 function draw() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
