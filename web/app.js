@@ -1319,7 +1319,9 @@ function gliderState() {
   const u0 = [r0[1] * f[2] - r0[2] * f[1], r0[2] * f[0] - r0[0] * f[2], r0[0] * f[1] - r0[1] * f[0]];
   const acc = [q1[0] - 2 * p[0] + q0[0], 0, q1[2] - 2 * p[2] + q0[2]];
   const curve = (acc[0] * r0[0] + acc[2] * r0[2]) / (fl * fl / 4);                                 // krumning, + = høyresving
-  const bank = Math.max(-0.6, Math.min(0.6, curve * 1.4));                                         // legg seg inn i svingen
+  // Legg seg inn i svingen. Krengningen flater mykt ut mot 0,6 i stedet for å stanse brått der: med en hard
+  // grense sto flyet låst i halve runden, og rykket til hver gang det gikk inn i eller ut av låsen.
+  const bank = 0.6 * Math.tanh(curve * 1.4 / 0.6);
   let u = [u0[0] + r0[0] * bank, u0[1] + r0[1] * bank, u0[2] + r0[2] * bank]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
   const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
   const s = (capturing ? captureRide : riding) ? 0.018 : G_SPAN * ss(0, 1.4, glider.t);                                                         // vokser fram
@@ -1502,7 +1504,7 @@ if (seasons) {
         { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
       season = index;
       if (riding || captureRide) loadRegion(season);
-      note.textContent = 'Sentinel-2 · ' + label + ' · Contains modified Copernicus Sentinel data ' + date.slice(0,4);
+      note.textContent = 'Sentinel-2 · ' + label;      // hele kildeteksten fra Copernicus står i sources.txt, lenket som «Kilder»
     } catch {
       maps.delete(index);
       if (request !== token) return;
