@@ -706,7 +706,7 @@ function createDetailTexture() {
   everyProgram(U => gl.uniform1i(U.uDetail, 2));
 }
 let drawSky, horizonReady = false, wideReady = false;
-let light = false, skySamples = () => {};      // lett modus i flyet, se adapt()
+let rough = false, light = false, skySamples = () => {};      // grovt terreng og lett modus i flyet, se adapt()
 async function loadHorizon() {
   if (FJELL.panorama) {
     try {
@@ -959,8 +959,9 @@ let t = reduced ? T_END : 0, playing = !reduced, last = 0, ready = false, draggi
 
 const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-// Kvaliteten tilpasses maskinen: går bildene tregt over tid i flyet, slås først kantutjevningen av.
-// Deretter tegnes færre piksler (ned til 60 %), og holder ikke det, forenkles også terreng, skog og skyer (lett modus).
+// Kvaliteten tilpasses maskinen: går bildene tregt over tid i flyet, tegnes terrenget først med færre trekanter,
+// og så slås kantutjevningen av. Deretter tegnes færre piksler (ned til 60 %), og holder ikke det,
+// forenkles også skog og skyer (lett modus).
 // Kartet og flyvisningen måles hver for seg, og den går bare ned, så bildet ikke pumper mellom to nivåer.
 const quality = { map: 1, fly: 1 };
 const pace = { mode: '', times: [], skip: 0 };
@@ -975,10 +976,13 @@ function adapt(ms) {
   const median = pace.times.sort((a, b) => a - b)[25];
   pace.times = [];
   if (median <= 26) return;                                // over ca. 40 bilder i sekundet: bra nok
-  if (mode === 'fly' && smooth.wanted && !smooth.plain) { smooth.plain = true; pace.skip = 30; }
+  // Terrenget med en firedel av trekantene: fargene og skyggene regnes per piksel og er uendret, bare omrisset blir
+  // litt grovere. Det synes minst og tas derfor først.
+  if (mode === 'fly' && !rough) { rough = true; pace.skip = 30; }
+  else if (mode === 'fly' && smooth.wanted && !smooth.plain) { smooth.plain = true; pace.skip = 30; }
   else if (quality[mode] > 0.6) { quality[mode] = Math.max(0.6, quality[mode] * 0.82); pace.skip = 30; }
   else if (mode === 'fly' && !light) {
-    // Færre piksler var ikke nok. Lett modus: en firedel av trekantene i terrenget, færre trær og enklere skyer.
+    // Færre piksler var ikke nok. Lett modus: færre trær og enklere skyer.
     light = true; skySamples(); pace.skip = 60;
   }
 }
@@ -999,7 +1003,7 @@ function showPace(now, ms, cost) {
   tally.frames++; tally.worst = Math.max(tally.worst, ms); tally.cost += cost; tally.slowest = Math.max(tally.slowest, cost);
   if (now - tally.since < 500) return;
   const fps = tally.frames * 1000 / (now - tally.since);
-  meter.textContent = `${fps.toFixed(0)} fps · tegnetid ${(tally.cost / tally.frames).toFixed(1)} ms (tregeste ${tally.slowest.toFixed(0)}) · ${canvas.width}×${canvas.height} · ${Math.round(quality[riding ? 'fly' : 'map'] * 100)} %${riding && light ? ' · lett' : ''}\n${machine()} · geometri ${tally.shape.toFixed(1)} ms`;
+  meter.textContent = `${fps.toFixed(0)} fps · tegnetid ${(tally.cost / tally.frames).toFixed(1)} ms (tregeste ${tally.slowest.toFixed(0)}) · ${canvas.width}×${canvas.height} · ${Math.round(quality[riding ? 'fly' : 'map'] * 100)} %${riding && light ? ' · lett' : riding && rough ? ' · grovt terreng' : ''}\n${machine()} · geometri ${tally.shape.toFixed(1)} ms`;
   tally.frames = 0; tally.since = now; tally.worst = 0; tally.cost = 0; tally.slowest = 0;
 }
 function frame(now) {
@@ -1126,15 +1130,15 @@ function draw() {
     // Fjernterrenget først: den lokale modellen tones over det langs kanten
     gl.useProgram(PROGS.fjern.prog); gl.bindVertexArray(null);
     frameUniforms(PROGS.fjern.U, true);
-    const rows = (wide ? 640 : 624) / (light ? 2 : 1);
-    gl.uniform1f(PROGS.fjern.U.uCoarse, light ? 2 : 1);
+    const rows = (wide ? 640 : 624) / (rough ? 2 : 1);
+    gl.uniform1f(PROGS.fjern.U.uCoarse, rough ? 2 : 1);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2*(rows+1), rows);
   }
   const local = flying ? PROGS.naer : PROGS.kart;
   gl.useProgram(local.prog); gl.bindVertexArray(terrainVAO);
   frameUniforms(local.U, false);
   if (extended) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
-  const coarse = flying && light;
+  const coarse = flying && rough;
   if (coarse !== coarseBound) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, coarse ? lowBuffer() : idxBuffer); coarseBound = coarse; }
   gl.drawElements(gl.TRIANGLES, coarse ? lowCount : idx.length, gl.UNSIGNED_INT, 0);
   if (extended) gl.disable(gl.BLEND);
