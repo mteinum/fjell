@@ -299,5 +299,21 @@
         "S2C_32VNP_20260218_0_L2A"
       ]
     }
+  },
+  "andotten": {
+    "center_utm33": [
+      759931,
+      7847354
+    ],
+    "summer": "S2B_34WED_20250718_0_L2A",
+    "winter": "S2A_34WED_20260223_0_L2A",
+    "region": {
+      "summer": [
+        "S2B_34WED_20250718_0_L2A"
+      ],
+      "winter": [
+        "S2A_34WED_20260223_0_L2A"
+      ]
+    }
   }
 }

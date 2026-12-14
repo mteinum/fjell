@@ -456,5 +456,31 @@
    ]
   ],
   "ride": true
+ },
+ {
+  "slug": "andotten",
+  "name": "Andotten",
+  "height": 361,
+  "place": "Hasvik, Finnmark",
+  "lat": 70.59568,
+  "lon": 22.02378,
+  "extent": [
+   6,
+   4.5
+  ],
+  "camFrom": 225,
+  "sunAz": 215,
+  "sunEl": 24,
+  "treeline": 40,
+  "snowline": 1200,
+  "water": "Lopphavet og Andottvatnet",
+  "blurb": "Fuglefjellet på vestsiden av Sørøya, også kalt Ánddot og Lille Nordkapp. Et flatt platå som ender i stup rett i Lopphavet.",
+  "relief": "Platået ligger rundt 360 meter over havet, og kanten faller nesten loddrett mot sjøen.",
+  "en": {
+   "blurb": "The seabird cliff on the west side of Sørøya, also known as Ánddot and Lille Nordkapp, the Little North Cape. A flat plateau ending in cliffs straight into the Lopphavet sea.",
+   "relief": "The plateau lies about 360 metres above the sea, and its edge drops almost vertically to the water.",
+   "water": "the Lopphavet sea and the lake Andottvatnet"
+  },
+  "ride": true
  }
 ]

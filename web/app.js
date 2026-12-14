@@ -496,9 +496,31 @@ function mul(a, b) {
 const canvas = document.getElementById('gl');
 const statusEl = document.getElementById('status');
 const fail = msg => { statusEl.textContent = msg; statusEl.hidden = false; };
-// Kantutjevning (MSAA) kostet rundt en tredel av tegnetiden. På skjermer med høy pikseltetthet tegnes det
-// allerede to piksler per punkt, så der er den slått av; på vanlige skjermer trengs den fortsatt.
-const gl = canvas.getContext('webgl2', { antialias: (window.devicePixelRatio || 1) < 1.5, alpha: false });
+// Kantutjevning (MSAA) er dyr: i flyet, der terrenget har flere trekanter enn skjermen har piksler, mer enn
+// dobler den tegnetiden. På skjermer med høy pikseltetthet tegnes det allerede to piksler per punkt, så der
+// er den av. På vanlige skjermer tegnes bildet til et eget utjevnet lerret, så den kan slås av underveis
+// når maskinen ikke holder følge i flyet (se adapt()).
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+const smooth = { wanted: (window.devicePixelRatio || 1) < 1.5, plain: false, on: false, fbo: null, w: 0, h: 0 };
+function smoothTarget(w, h, on) {
+  smooth.on = on;
+  if (!on) return null;
+  if (!smooth.fbo) { smooth.fbo = gl.createFramebuffer(); smooth.color = gl.createRenderbuffer(); smooth.depth = gl.createRenderbuffer(); smooth.flat = gl.createFramebuffer(); smooth.image = gl.createRenderbuffer(); }
+  if (smooth.w !== w || smooth.h !== h) {
+    const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+    gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.color); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.depth); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.fbo);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, smooth.color);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, smooth.depth);
+    // Utjevningen må løses opp i et lerret med samme format før bildet kan kopieres til skjermen.
+    gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.image); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.flat);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, smooth.image);
+    smooth.w = w; smooth.h = h;
+  }
+  return smooth.fbo;
+}
 if (!gl) { fail(EN ? 'This browser does not support WebGL 2, so the model cannot be drawn here.' : 'Nettleseren støtter ikke WebGL 2, så modellen kan ikke tegnes her.'); return; }
 
 function shader(type, src) {
@@ -937,8 +959,8 @@ let t = reduced ? T_END : 0, playing = !reduced, last = 0, ready = false, draggi
 
 const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-// Oppløsningen tilpasses maskinen: går bildene tregt over tid, tegnes færre piksler (ned til 60 %),
-// og holder ikke det i flyet, forenkles også terreng, skog og skyer (lett modus).
+// Kvaliteten tilpasses maskinen: går bildene tregt over tid i flyet, slås først kantutjevningen av.
+// Deretter tegnes færre piksler (ned til 60 %), og holder ikke det, forenkles også terreng, skog og skyer (lett modus).
 // Kartet og flyvisningen måles hver for seg, og den går bare ned, så bildet ikke pumper mellom to nivåer.
 const quality = { map: 1, fly: 1 };
 const pace = { mode: '', times: [], skip: 0 };
@@ -953,7 +975,8 @@ function adapt(ms) {
   const median = pace.times.sort((a, b) => a - b)[25];
   pace.times = [];
   if (median <= 26) return;                                // over ca. 40 bilder i sekundet: bra nok
-  if (quality[mode] > 0.6) { quality[mode] = Math.max(0.6, quality[mode] * 0.82); pace.skip = 30; }
+  if (mode === 'fly' && smooth.wanted && !smooth.plain) { smooth.plain = true; pace.skip = 30; }
+  else if (quality[mode] > 0.6) { quality[mode] = Math.max(0.6, quality[mode] * 0.82); pace.skip = 30; }
   else if (mode === 'fly' && !light) {
     // Færre piksler var ikke nok. Lett modus: en firedel av trekantene i terrenget, færre trær og enklere skyer.
     light = true; skySamples(); pace.skip = 60;
@@ -970,7 +993,7 @@ let probing = false;
 const machine = () => {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1');
-  return `${gpu}\n${(window.devicePixelRatio || 1).toFixed(2).replace(/\.?0+$/, '')}× piksler · kantutjevning ${gl.getContextAttributes().antialias ? 'på' : 'av'}`;
+  return `${gpu}\n${(window.devicePixelRatio || 1).toFixed(2).replace(/\.?0+$/, '')}× piksler · kantutjevning ${smooth.on ? 'på' : 'av'}`;
 };
 function showPace(now, ms, cost) {
   tally.frames++; tally.worst = Math.max(tally.worst, ms); tally.cost += cost; tally.slowest = Math.max(tally.slowest, cost);
@@ -1011,11 +1034,13 @@ function draw() {
   const res = dpr * (capturing ? 1 : quality[riding ? 'fly' : 'map']);      // færre piksler på maskiner som ikke holder følge
   const wpx = Math.round(canvas.clientWidth * res), hpx = Math.round(canvas.clientHeight * res);
   if (canvas.width !== wpx || canvas.height !== hpx) { canvas.width = wpx; canvas.height = hpx; }
+  const mode = capturing ? captureRide : riding;                 // false, 'pilot' eller 'follow'
+  const buffer = smoothTarget(wpx, hpx, smooth.wanted && (capturing || !mode || !smooth.plain));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
   gl.viewport(0, 0, probing ? 32 : wpx, probing ? 32 : hpx);
   updateLight(capturing ? captureRide : riding);
   const gs = gliderState();
   if (window.flightAudio) window.flightAudio.update(gs, riding);
-  const mode = capturing ? captureRide : riding;                 // false, 'pilot' eller 'follow'
   const flying = mode && gs;
   const sunshine = flying && daylightSelect ? sunlightAt(gs.p) : 1;
   const chase = flying && mode === 'follow';
@@ -1034,6 +1059,7 @@ function draw() {
   const target = [Math.sin(az) * off, capturing ? 0.15 : 0.3, Math.cos(az) * off];   // litt foran midten, så modellen står over kontrollene
   let eye = [target[0] + d * Math.cos(cam.el) * Math.sin(az), target[1] + d * Math.sin(cam.el), target[2] + d * Math.cos(cam.el) * Math.cos(az)];
   let vp = mul(perspective(30 * Math.PI / 180, aspect, 0.1, 80), lookAt(eye, target));
+  let cabin = null;                 // projeksjon for flyet sett fra pilotplassen
   if (flying) {
     if (!drawSky) {
       flightPrograms();
@@ -1059,8 +1085,11 @@ function draw() {
       const aim = p.map((v, i) => v + distance * 0.14 * f[i]);
       vp = mul(perspective(fov, aspect, 0.001, 96), lookAt(eye, aim, [0, 1, 0]));
     } else {
-      eye = p.map((v, i) => v + u[i] * 0.001);
-      vp = mul(perspective(fov, aspect, 0.001, 96), lookAt(eye, eye.map((v, i) => v + dir[i]), u));
+      // Øynene sitter en meter over flyets akse og litt foran vingen, som i et virkelig seilfly.
+      eye = p.map((v, i) => v + u[i] * 0.001 + f[i] * 0.0009);
+      const look = lookAt(eye, eye.map((v, i) => v + dir[i]), u);
+      vp = mul(perspective(fov, aspect, 0.001, 96), look);
+      cabin = mul(perspective(fov, aspect, 0.0002, 0.06), look);      // egen dybde: sideveggen er en halv meter unna
       drawCockpit(panel, gs, ride, fov, dpr, EN, glider, groundSmooth(p[0], p[2]), glider.t, SUN, lightTint, sunshine);
     }
   }
@@ -1113,18 +1142,30 @@ function draw() {
     drawSky(vp, eye);
     if (drawForest) drawForest(vp, eye);
   }
-  if (gs && !inside) {
+  if (gs) {
     gl.useProgram(glider.prog); gl.bindVertexArray(glider.vao);
-    gl.uniformMatrix4fv(glider.U.vp, false, vp); gl.uniformMatrix4fv(glider.U.model, false, gs.model); gl.uniform3fv(glider.U.sun, SUN); gl.uniform3fv(glider.U.eye, eye);
+    gl.uniformMatrix4fv(glider.U.vp, false, cabin || vp); gl.uniformMatrix4fv(glider.U.model, false, gs.model); gl.uniform3fv(glider.U.sun, SUN); gl.uniform3fv(glider.U.eye, eye);
     gl.uniform2fv(glider.U.light, lightTint);
     gl.uniform1f(glider.U.sunshine, sunshine);
-    gl.drawArrays(gl.TRIANGLES, 0, glider.count);
+    // Fra pilotplassen: vinger, hale og sidevegger, tegnet foran alt annet. Utenfra: hele flyet uten innsiden.
+    if (cabin) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, glider.aft, glider.count - glider.aft); }
+    else gl.drawArrays(gl.TRIANGLES, 0, glider.outside);
+  }
+  if (gs && !inside) {
     gl.useProgram(glider.lprog);
     gl.uniformMatrix4fv(glider.LU.uViewProj, false, vp); gl.uniformMatrix4fv(glider.LU.uModel, false, gs.model);
     gl.uniform1f(glider.LU.uSize, Math.max(3, canvas.height * 0.007)); gl.uniform1f(glider.LU.uGlow, lightGlow(glider.t) * ss(1.0, 1.8, glider.t));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     for (const [pos, col] of LIGHTS) { gl.uniform3fv(glider.LU.uPos, pos); gl.uniform3fv(glider.LU.uCol, col); gl.drawArrays(gl.POINTS, 0, 1); }
     gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  if (buffer) {
+    // Legg det utjevnede bildet over på skjermen.
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, smooth.flat);
+    gl.blitFramebuffer(0, 0, wpx, hpx, 0, 0, wpx, hpx, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smooth.flat); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, wpx, hpx, 0, 0, wpx, hpx, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 }
 
@@ -1271,6 +1312,23 @@ try {
     const [x, thick] = foil(a), chord = .041 + .031*(1-t)**2;
     return [chord*thick, .009 + .074*t, .287 - chord*(1-x)];
   }, (t, a) => Math.cos(a) < -.35 ? red : white);
+  // Cockpiten innenfra: et kar med polstret karm rundt setet, i samme mål som resten av flyet (1 m = 1/18).
+  // Tegnes bare fra pilotplassen, sammen med vingene, halen og bakkroppen (fra rad 60 i skroget).
+  glider.outside = tris.length / 9; glider.aft = 60 * 56 * 6;
+  const wall = [.032,.044,.06], trim = [.045,.06,.08], rim = [.06,.085,.115], edge = [.11,.14,.17];
+  // Halv bredde i meter langs karet: smalt bak instrumentpanelet, bredest ved setet, butt ende bak hodet.
+  const beam = [[0,0], [.04,.10], [.12,.16], [.35,.31], [.58,.42], [.88,.42], [.96,.36], [1,0]];
+  shell(30, 42, (t, a) => {
+    const i = Math.max(1, beam.findIndex(b => b[0] >= t)), [t0, w0] = beam[i-1], [t1, w1] = beam[i];
+    const half = (w0 + (w1-w0) * (t-t0) / (t1-t0)) / 18;
+    // 21 punkter ned langs innsiden og 21 tilbake langs utsiden, med karmen flat mellom dem.
+    const j = Math.round(a * 21 / Math.PI), inner = j <= 20, angle = (inner ? j : j - 21) * Math.PI / 20;
+    const w = inner ? half : half * 1.17, depth = (inner ? .0265 : .029) * Math.min(1, half * 180);
+    return [(inner ? -1 : 1) * w * Math.cos(angle), .0389 - depth * Math.sin(angle), -.103 + .092*t];
+  }, (t, a) => {
+    const k = Math.floor(a * 21 / Math.PI), down = Math.min(k, 19 - k);
+    return k === 20 || k === 41 ? edge : k > 20 || down === 0 ? rim : down < 3 ? trim : wall;
+  });
   glider.lprog = gl.createProgram();
   gl.attachShader(glider.lprog, shader(gl.VERTEX_SHADER, L_VERT));
   gl.attachShader(glider.lprog, shader(gl.FRAGMENT_SHADER, L_FRAG));
