@@ -505,18 +505,14 @@ const smooth = { wanted: (window.devicePixelRatio || 1) < 1.5, plain: false, on:
 function smoothTarget(w, h, on) {
   smooth.on = on;
   if (!on) return null;
-  if (!smooth.fbo) { smooth.fbo = gl.createFramebuffer(); smooth.color = gl.createRenderbuffer(); smooth.depth = gl.createRenderbuffer(); smooth.flat = gl.createFramebuffer(); smooth.image = gl.createRenderbuffer(); }
+  if (!smooth.fbo) { smooth.fbo = gl.createFramebuffer(); smooth.color = gl.createRenderbuffer(); smooth.depth = gl.createRenderbuffer(); }
   if (smooth.w !== w || smooth.h !== h) {
     const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
-    gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.color); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.color); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGB8, w, h);   // samme format som skjermen, ellers kan ikke bildet kopieres dit
     gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.depth); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.fbo);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, smooth.color);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, smooth.depth);
-    // Utjevningen må løses opp i et lerret med samme format før bildet kan kopieres til skjermen.
-    gl.bindRenderbuffer(gl.RENDERBUFFER, smooth.image); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.flat);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, smooth.image);
     smooth.w = w; smooth.h = h;
   }
   return smooth.fbo;
@@ -1165,11 +1161,11 @@ function draw() {
   }
   if (buffer) {
     // Legg det utjevnede bildet over på skjermen.
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, smooth.flat);
-    gl.blitFramebuffer(0, 0, wpx, hpx, 0, 0, wpx, hpx, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smooth.flat); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     gl.blitFramebuffer(0, 0, wpx, hpx, 0, 0, wpx, hpx, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Første gang: godtar ikke nettleseren kopieringen, tegnes det heretter rett til skjermen uten utjevning.
+    if (!smooth.checked) { smooth.checked = true; if (gl.getError()) smooth.wanted = false; }
   }
 }
 
