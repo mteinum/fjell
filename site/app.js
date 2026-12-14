@@ -1312,23 +1312,50 @@ try {
     const [x, thick] = foil(a), chord = .041 + .031*(1-t)**2;
     return [chord*thick, .009 + .074*t, .287 - chord*(1-x)];
   }, (t, a) => Math.cos(a) < -.35 ? red : white);
-  // Cockpiten innenfra: et kar med polstret karm rundt setet, i samme mål som resten av flyet (1 m = 1/18).
+  // Cockpiten innenfra: sidevegger med polstret karm rundt setet, i samme mål som resten av flyet (1 m = 1/18).
+  // Veggene begynner like foran piloten og faller mot fronten, så de ikke synes når man ser rett fram:
+  // der skal bare instrumentpanelet stå. De kommer inn i bildet når blikket dreies til siden.
   // Tegnes bare fra pilotplassen, sammen med vingene, halen og bakkroppen (fra rad 60 i skroget).
   glider.outside = tris.length / 9; glider.aft = 60 * 56 * 6;
-  const wall = [.032,.044,.06], trim = [.045,.06,.08], rim = [.06,.085,.115], edge = [.11,.14,.17];
-  // Halv bredde i meter langs karet: smalt bak instrumentpanelet, bredest ved setet, butt ende bak hodet.
-  const beam = [[0,0], [.04,.10], [.12,.16], [.35,.31], [.58,.42], [.88,.42], [.96,.36], [1,0]];
+  // Farger som i et virkelig seilfly: blanksvart karm, mørk konsoll under den, lys glassfiber i veggen og blått setetrekk.
+  const rim = [.036,.04,.048], edge = [.075,.085,.1], console = [.075,.08,.09], panel = [.4,.42,.45], floor = [.1,.105,.115], cloth = [.085,.12,.2];
+  // Halv bredde i meter langs karet: full bredde nesten fra starten, butt ende bak hodet.
+  const beam = [[0,0], [.05,.39], [.3,.42], [.82,.42], [.94,.36], [1,0]];
   shell(30, 42, (t, a) => {
     const i = Math.max(1, beam.findIndex(b => b[0] >= t)), [t0, w0] = beam[i-1], [t1, w1] = beam[i];
     const half = (w0 + (w1-w0) * (t-t0) / (t1-t0)) / 18;
     // 21 punkter ned langs innsiden og 21 tilbake langs utsiden, med karmen flat mellom dem.
     const j = Math.round(a * 21 / Math.PI), inner = j <= 20, angle = (inner ? j : j - 21) * Math.PI / 20;
-    const w = inner ? half : half * 1.17, depth = (inner ? .0265 : .029) * Math.min(1, half * 180);
-    return [(inner ? -1 : 1) * w * Math.cos(angle), .0389 - depth * Math.sin(angle), -.103 + .092*t];
+    const front = Math.max(0, 1 - t / .4), sill = .0434 - .011 * front * front;
+    const w = inner ? half : half * 1.17, depth = (sill - (inner ? .0129 : .0104)) * Math.min(1, half * 180);
+    return [(inner ? -1 : 1) * w * Math.cos(angle), sill - depth * Math.sin(angle), -.071 + .060*t];
   }, (t, a) => {
     const k = Math.floor(a * 21 / Math.PI), down = Math.min(k, 19 - k);
-    return k === 20 || k === 41 ? edge : k > 20 || down === 0 ? rim : down < 3 ? trim : wall;
+    return k === 20 || k === 41 ? edge : k > 20 || down === 0 ? rim : down < 2 || t < .1 || t > .9 ? console : down < 6 ? panel : t > .5 ? cloth : floor;      // mørkt foran og bak, der karet lukkes
   });
+  // Spaker og lommer langs veggene. rod: sylinder mellom to punkter, knob: kule, slab: flat plate mot veggen.
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const unit = v => v.map(x => x / Math.hypot(...v));
+  const rod = (p, q, r, color) => {
+    const d = unit(q.map((x, i) => x - p[i])), v = unit(cross(d, Math.abs(d[1]) > .9 ? [1,0,0] : [0,1,0])), u = cross(v, d);
+    shell(1, 8, (t, a) => p.map((x, i) => x + (q[i]-x)*t + r*(Math.cos(a)*u[i] + Math.sin(a)*v[i])), () => color);
+  };
+  const knob = (c, r, color) => shell(6, 10, (t, a) => [c[0] + r*Math.sin(t*Math.PI)*Math.cos(a), c[1] + r*Math.sin(t*Math.PI)*Math.sin(a), c[2] - r*Math.cos(t*Math.PI)], () => color);
+  const slab = (c, h, color) => shell(1, 4, (t, a) => [c[0] + h[0]*Math.sign(Math.cos(a + .785)), c[1] + h[1]*Math.sign(Math.sin(a + .785)), c[2] + h[2]*(2*t-1)], () => color);
+  const metal = [.5,.52,.55], black = [.04,.042,.048], blue = [.04,.17,.72], green = [.07,.5,.16], yellow = [.86,.68,.05], pocket = [.06,.065,.078];
+  // Venstre: luftbrems (blått håndtak på stang), trim (grønn), utløser for slepetau (gul) og kartlomme.
+  rod([-.0218,.0385,-.062], [-.0218,.0385,-.030], .00045, metal);
+  rod([-.0213,.0388,-.052], [-.0213,.0388,-.046], .0007, blue); knob([-.0213,.0388,-.052], .0007, blue); knob([-.0213,.0388,-.046], .0007, blue);
+  rod([-.0222,.0345,-.040], [-.0208,.0345,-.040], .0004, metal); knob([-.0206,.0345,-.040], .0008, green);
+  rod([-.0205,.026,-.060], [-.0195,.031,-.058], .0004, metal); knob([-.0195,.031,-.058], .0008, yellow);
+  slab([-.0208,.031,-.028], [.0004,.004,.007], pocket);
+  // Høyre: rødt håndtak for å åpne hetta, spak for understellet med svart kule, og en lomme.
+  rod([.0218,.0392,-.058], [.0218,.0392,-.050], .0006, red); knob([.0218,.0392,-.058], .0006, red); knob([.0218,.0392,-.050], .0006, red);
+  rod([.0216,.034,-.056], [.0216,.034,-.036], .0004, metal);
+  rod([.0216,.034,-.044], [.0207,.0348,-.044], .0004, metal); knob([.0206,.0349,-.044], .0008, black);
+  slab([.0208,.030,-.030], [.0004,.0045,.008], pocket);
+  // Stikka midt foran setet.
+  rod([0,.014,-.060], [0,.031,-.058], .0006, black); rod([0,.031,-.058], [0,.037,-.0575], .0011, black); knob([0,.037,-.0575], .0011, black);
   glider.lprog = gl.createProgram();
   gl.attachShader(glider.lprog, shader(gl.VERTEX_SHADER, L_VERT));
   gl.attachShader(glider.lprog, shader(gl.FRAGMENT_SHADER, L_FRAG));
