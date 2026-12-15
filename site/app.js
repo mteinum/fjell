@@ -117,6 +117,7 @@ vec3 horizonTint(float glow) {
 //   fjern – fjernterrenget rundt (distantColor)
 const FRAG = mode => `#version 300 es
 #define FAR ${mode === 'fjern' ? 1 : 0}
+#define BAKE ${mode === 'skygge' ? 1 : 0}
 #define FLYING ${mode === 'kart' ? 'false' : 'true'}
 #define WIDE ${mode === 'kart' ? 'false' : 'uWide'}
 #define EXTENDED ${mode === 'kart' ? 'false' : 'uExtended'}
@@ -126,6 +127,7 @@ in vec2 vUV;
 in vec3 vWorld;
 out vec4 outColor;
 uniform sampler2D uTerrain;   // RG = høyde, B = solskygge
+uniform sampler2D uShade;     // skygge fra ryggene rundt for solas stilling nå, regnet ut av programmet «skygge»
 uniform sampler2D uSatellite, uRegion;
 uniform bool uHasRegion;
 ${ATMOSPHERE}
@@ -141,13 +143,10 @@ uniform float uHaze;          // 1 når kameraet sitter i flyet: dis mot horison
 uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uLow, uTree, uSnowLine;
 uniform vec3 uShadow;         // seilflyets skygge: uv.x, uv.y, styrke
 
-vec2 tAt(ivec2 p) {
-  vec4 t = texelFetch(uTerrain, clamp(p, ivec2(0), ivec2(uTexSize) - 1), 0);
-  return vec2((t.r * 65280.0 + t.g * 255.0) / 20.0, t.b);
-}
 vec2 terrain(vec2 uv) {   // bilineær prøve: (høyde i meter, sol 0..1)
-  vec2 x = uv * uTexSize - 0.5; ivec2 i = ivec2(floor(x)); vec2 f = fract(x);
-  return mix(mix(tAt(i), tAt(i + ivec2(1,0)), f.x), mix(tAt(i + ivec2(0,1)), tAt(i + ivec2(1,1)), f.x), f.y);
+  // Høyden er lineær i R og G, så grafikkortets egen filtrering av de to kanalene gir samme svar som fire oppslag.
+  vec4 t = texture(uTerrain, uv);
+  return vec2((t.r * 65280.0 + t.g * 255.0) / 20.0, t.b);
 }
 ${WEATHER}
 float revealSoft(float k, float n) { return smoothstep(0.0, 0.85, k * 1.0 - n * 0.15) * step(0.0001, k); }   // bred, myk overgang
@@ -257,7 +256,13 @@ vec3 distantColor(vec3 world) {
 }
 
 void main() {
-#if FAR
+#if BAKE
+  // Skyggekartet: ett punkt per rute i høydekartet, med samme høyde som terrenget tegnes med.
+  vec2 xz = (vUV - .5) * uExtent;
+  float y = terrain(vUV).x * .001;
+  if (EXTENDED) y = mix(y, outerHeight(xz), 1.-smoothstep(.035,.30,edgeDistance(xz,uExtent)));
+  outColor = vec4(visibility(vec3(xz.x,y,xz.y),true));
+#elif FAR
   // Fjernterrenget tegnes først og går litt inn under den lokale modellen, som tones over det langs kanten.
   if (edgeDistance(vWorld.xz,uExtent) > .52) discard;
   outColor = vec4(distantColor(vWorld),1.);
@@ -408,7 +413,7 @@ void main() {
 
   // Lys
   float sunVis = mix(1.0, c.y, smoothstep(0.0, 0.6, uDisp));
-  if (WIDE) sunVis = visibility(vWorld,true);
+  if (WIDE) sunVis = texture(uShade,vUV).r;        // regnes om bare når sola flytter seg, se bakeShade()
   if (FLYING) {
     vec2 shadowUV = vWorld.xz + uSun.xz * ((3.8-vWorld.y)/max(.08,uSun.y));
     sunVis *= 1. - .35*smoothstep(.47,.66,weather(shadowUV));
@@ -524,10 +529,19 @@ function shader(type, src) {
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   return s;
 }
-const UNIFORMS = ['uCoarse','uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'];
+const UNIFORMS = ['uShade','uCoarse','uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'];
+// Skyggekartet tegnes som én trekant over hele teksturen.
+const SHADE_VERT = `#version 300 es
+out vec2 vUV;
+out vec3 vWorld;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vUV = p * .5 + .5; vWorld = vec3(0.);
+  gl_Position = vec4(p, 0., 1.);
+}`;
 function terrainProgram(mode) {
   const prog = gl.createProgram(), U = {};
-  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, mode === 'skygge' ? SHADE_VERT : VERT));
   gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG(mode)));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
@@ -546,9 +560,38 @@ function everyProgram(set) {
   fixed.push(set);
   for (const P of Object.values(PROGS)) { gl.useProgram(P.prog); set(P.U); }
 }
+// Skyggene fra ryggene rundt er de samme fra bilde til bilde så lenge sola står stille. De regnes derfor ut én gang
+// for hele høydekartet og legges i en tekstur, i stedet for 17 oppslag per piksel i hvert bilde.
+const shade = { key: '', fbo: null, size: [0, 0] };
+function bakeShade(wide, extended, frameUniforms) {
+  const key = SUN.map(v => v.toFixed(2)).join() + wide + extended;
+  if (key === shade.key) return false;
+  shade.key = key;
+  if (!shade.fbo) {
+    gl.activeTexture(gl.TEXTURE9);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, shade.size[0], shade.size[1]);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    shade.fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shade.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shade.fbo);
+  gl.viewport(0, 0, shade.size[0], shade.size[1]);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(PROGS.skygge.prog); gl.bindVertexArray(null);
+  frameUniforms(PROGS.skygge.U, false);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST);
+  return true;              // den som kaller må sette tilbake lerret og utsnitt
+}
 function flightPrograms() {
   if (PROGS.naer) return;
-  for (const mode of ['naer', 'fjern']) {
+  for (const mode of ['naer', 'fjern', 'skygge']) {
     PROGS[mode] = terrainProgram(mode);
     gl.useProgram(PROGS[mode].prog);
     for (const set of fixed) set(PROGS[mode].U);
@@ -969,9 +1012,11 @@ function adapt(ms) {
   if (ms > 250) return;                                    // fanen har vært i bakgrunnen
   pace.times.push(ms);
   if (pace.times.length < 50) return;
-  const median = pace.times.sort((a, b) => a - b)[25];
+  // På en 60 Hz-skjerm tar hvert bilde enten 17 eller 33 ms. Bra nok er når minst sju av ti bilder kommer i tide,
+  // altså rundt 50 bilder i sekundet eller mer.
+  const slow = pace.times.sort((a, b) => a - b)[35];
   pace.times = [];
-  if (median <= 26) return;                                // over ca. 40 bilder i sekundet: bra nok
+  if (slow <= 26) return;
   // Terrenget med en firedel av trekantene: fargene og skyggene regnes per piksel og er uendret, bare omrisset blir
   // litt grovere. Det synes minst og tas derfor først.
   if (mode === 'fly' && !rough) { rough = true; pace.skip = 30; }
@@ -1122,6 +1167,10 @@ function draw() {
     gl.uniform1f(U.uSnow, ss(16.8, 18.8, t));
     gl.uniform1f(U.uWater, ss(17.2, 19.4, t));
   };
+  if (wide && bakeShade(wide, extended, frameUniforms)) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.viewport(0, 0, probing ? 32 : wpx, probing ? 32 : hpx);
+  }
   if (extended) {
     // Fjernterrenget først: den lokale modellen tones over det langs kanten
     gl.useProgram(PROGS.fjern.prog); gl.bindVertexArray(null);
@@ -1700,10 +1749,10 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.delt
 setPlaying(playing); syncUI();
 
 const ver = FJELL.v ? '?v=' + FJELL.v : '';   // sjekksum fra build.py, så Cloudflare aldri gir gamle teksturer
-Promise.all([loadTexture('terrain.png' + ver, 0, gl.NEAREST), loadTexture('mask.png' + ver, 1, gl.LINEAR)]).then(([size]) => {
+Promise.all([loadTexture('terrain.png' + ver, 0, gl.LINEAR), loadTexture('mask.png' + ver, 1, gl.LINEAR)]).then(([size]) => {
   everyProgram(U => {
-    gl.uniform1i(U.uTerrain, 0); gl.uniform1i(U.uMask, 1);
-    gl.uniform2f(U.uTexSize, size[0], size[1]);
+    gl.uniform1i(U.uTerrain, 0); gl.uniform1i(U.uMask, 1); gl.uniform1i(U.uShade, 9);
+    gl.uniform2f(U.uTexSize, size[0], size[1]); shade.size = [size[0], size[1]];
     gl.uniform2f(U.uExtent, EXTENT[0], EXTENT[1]);
     gl.uniform1f(U.uPeak, FJELL.peak); gl.uniform1f(U.uLow, FJELL.low || 0);
     gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
