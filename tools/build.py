@@ -364,6 +364,12 @@ def main():
             os.makedirs(os.path.join(ROOT, "site", m["slug"]), exist_ok=True)
             open(os.path.join(ROOT, "site", m["slug"], "index.html"), "w").write(mountain_page(m, ms[i - 1], ms[(i + 1) % len(ms)]))
         open(os.path.join(ROOT, "site", "index.html"), "w").write(front_page(ms))
+        # Uten <lastmod>: CI bygger site/ på nytt og krever at filene er uendret
+        urls = "".join(f"  <url><loc>{BASE_URL}/{p}</loc></url>\n" for p in [""] + [m["slug"] + "/" for m in ms])
+        open(os.path.join(ROOT, "site", "sitemap.xml"), "w").write(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
+        open(os.path.join(ROOT, "site", "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
 
     write_pages()
 
