@@ -132,12 +132,12 @@ uniform sampler2D uSatellite, uRegion;
 uniform bool uHasRegion;
 ${ATMOSPHERE}
 uniform int uSeason;
-uniform sampler2D uDetail;
+uniform sampler2D uDetail, uStone;
 uniform sampler2D uMask;      // R = vann, G = omgivelseslys, B = konkavitet
 uniform vec2 uTexSize;
 uniform vec2 uExtent;
 ${DISTANCE}
-uniform vec3 uSun;
+uniform vec3 uSun, uMapSun;
 uniform vec3 uEye;
 uniform float uHaze;          // 1 når kameraet sitter i flyet: dis mot horisonten
 uniform float uDisp, uMap, uVeg, uRock, uSnow, uWater, uPeak, uLow, uTree, uSnowLine;
@@ -151,6 +151,19 @@ vec2 terrain(vec2 uv) {   // bilineær prøve: (høyde i meter, sol 0..1)
 ${WEATHER}
 float revealSoft(float k, float n) { return smoothstep(0.0, 0.85, k * 1.0 - n * 0.15) * step(0.0001, k); }   // bred, myk overgang
 float reveal(float k, float n) { return smoothstep(0.0, 0.25, k * 1.25 - n * 0.25 - 0.0001) * step(0.0001, k); }
+// RG angir helningen i hvert av de tre projeksjonsplanene.
+vec3 surfaceTilt(vec3 weights, vec4 top, vec4 east, vec4 north) {
+  return weights.y * vec3(top.r-.5, 0., top.g-.5)
+       + weights.x * vec3(0., east.g-.5, east.r-.5)
+       + weights.z * vec3(north.r-.5, north.g-.5, 0.);
+}
+// Juster bare delvis snødekte partier. En hel snøflate eller helt bart
+// berg forblir uendret, også når teksturen skifter detaljnivå.
+float snowEdge(float cover, float ledge, float strength) {
+  if (!FLYING) return cover;
+  float edge = 4. * cover * (1.-cover);
+  return mix(cover, smoothstep(.15, .85, cover + edge * ledge), strength);
+}
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 
 // Finn skygge fra ryggene mellom punktet og sola. Nærmest brukes
@@ -335,11 +348,50 @@ void main() {
   col = mix(col, vec3(0.60, 0.57, 0.49) * (0.85 + 0.3 * n3),
             scree * 0.7 * reveal(clamp(uRock * 2.0 - 1.0, 0.0, 1.0), n2) * (1.0 - water));
 
-  // Snøfonner: høyt, slakt, helst i søkk og på skyggesiden
-  float shade = 1.0 - max(dot(nTrue, uSun), 0.0);
+  // Fast fjellform før snøen legges på. Bruk meter i alle tre retninger
+  // så også loddrette vegger får riktig målestokk og pikselfiltrering.
+  vec3 bump = vec3(0.);
+  float ledge = 0., bedrock = 0., rockTone = 0., grainTone = 0., fleck = 0.;
+  if (FLYING) {
+    vec3 pos = vWorld * 1000.;
+    float span = max(length(dFdx(pos)), length(dFdy(pos)));
+    vec3 weights = pow(abs(nTrue), vec3(4.));
+    weights /= dot(weights, vec3(1.));
+    // Ulike utsnitt av samme bruddmønster på sva og på de to veggplanene.
+    vec3 p = pos + 36. * vec3(n2, n1, n2) + 6. * vec3(n3, streak, n1);
+    p.xz += vec2(.23,-.16)*pos.y;
+    p.y += dot(pos.xz,vec2(.19,-.13));
+    vec4 top = texture(uStone, p.xz / 193.);
+    vec4 east = texture(uStone, p.zy / vec2(181.,147.) + .31);
+    vec4 north = texture(uStone, p.xy / vec2(203.,163.) + .65);
+    vec4 face = weights.x*east + weights.y*top + weights.z*north;
+    vec3 tilt = surfaceTilt(weights, top, east, north);
+    tilt -= nTrue * dot(tilt,nTrue);
+    float detail = (1.-water) * (1.-smoothstep(1.5,8.,span));
+    bedrock = rockAmt * detail;
+    float ridge = face.b-.5;
+    float gap = face.a;
+    // Blokkene stikker opp på den ene siden og samler snø på den andre.
+    ledge = clamp(.85*tilt.y - .58*ridge + .23*gap, -.36, .36);
+    rockTone = .78*ridge - .38*gap + .19*(streak-.5);
+    bump = bedrock * tilt * 1.2;
+
+    // Fin ruhet ligger allerede på bruddflatene. La den andre teksturen
+    // følge bakken på slakere flater og bryte opp store fargefelt.
+    vec4 grain = texture(uDetail, (pos.xz + vec2(.47,-.61)*pos.y) / 105.);
+    vec4 fine = texture(uDetail, pos.xz / 27.);
+    vec2 micro = (grain.rg-.5) + (fine.rg-.5)*.57;
+    bump += detail * weights.y * vec3(micro.x, 0., micro.y);
+    grainTone = detail * (.76*(grain.b-.5) + .72*(fine.b-.5)*weights.y + .38*(grain.a-.5));
+    fleck = detail * (1.-rockAmt) * smoothstep(.48,.83,fine.b);
+  }
+
+  // Snøfonner: høyt, slakt, helst i søkk og på skyggesiden.
+  // Bruk fast solretning for snøleiet selv om lyset endres under flyging.
+  float shade = 1.0 - max(dot(nTrue, uMapSun), 0.0);
   float snowLine = h + (n1 - 0.5) * 260.0 + (n2 - 0.5) * 140.0 + (conc - 0.5) * 380.0 + shade * 110.0;
   float snow = smoothstep(uSnowLine - 45.0, uSnowLine + 45.0, snowLine) * (1.0 - smoothstep(0.34, 0.60, slope));
-  float snowCover = snow * reveal(uSnow, n2) * (1.0 - water);
+  float snowCover = snowEdge(snow, ledge, bedrock) * reveal(uSnow, n2) * (1.0 - water);
   if (uSeason == 0) col = mix(col, vec3(0.90, 0.94, 1.0), snowCover);
   // Sentinel-2 gir farge og snøutbredelse. Demp gamle slagskygger og
   // behold lokal steinstruktur på flater satellitten ser på skrå.
@@ -357,7 +409,7 @@ void main() {
     // Fjorden er åpen, høytliggende tjern kan være snødekte.
     ice = layer * winter * water * smoothstep(15.,80.,h) * smoothstep(.24,.5,brightness);
     pack *= 1.-steep*(.76+.22*streak);
-    snowCover = max(layer*pack*(1.-water),ice);
+    snowCover = max(layer*snowEdge(pack, ledge, bedrock)*(1.-water),ice);
     vec3 albedo = rgb * (.24 + .67*brightness) + vec3(.026,.032,.038);
     vec3 base = mix(col, vec3(.12,.14,.16)*(.6+.72*n3), winter*.85);
     float confidence = smoothstep(.015,.17,brightness) * (1.-.93*steep);
@@ -373,42 +425,10 @@ void main() {
   }
 
   if (FLYING) {
-    // Tre projeksjonsplan hindrer at steinstrukturen strekkes ut i stup.
-    vec3 pos = vWorld * 1000.;
-    vec3 weights = pow(abs(nTrue), vec3(4.));
-    weights /= dot(weights, vec3(1.));
-    vec4 top = texture(uDetail, pos.xz / 115.);
-    vec4 east = texture(uDetail, pos.zy / vec2(97.,52.));
-    vec4 north = texture(uDetail, pos.xy / vec2(97.,52.));
-    vec4 fine = texture(uDetail, pos.xz / 27.);
-    vec4 grain = weights.x*east + weights.y*top + weights.z*north;
-    vec3 micro = weights.y * vec3(top.r-.5, 0., top.g-.5)
-               + weights.x * vec3(0., east.g-.5, east.r-.5)
-               + weights.z * vec3(north.r-.5, north.g-.5, 0.);
-    float land = (1.-water) * (1.-smoothstep(1.8,8.,footprint));
-    float stone = rockAmt * (1.-snowCover);
-    float relief = land * (1.-.84*snowCover);
-    float cracks = 1.-smoothstep(.025,.13,abs(grain.b - .38 + .13*(streak-.5)));
-    float strata = texture(uDetail, vec2(pos.x + pos.z*.61, pos.y + pos.x*.17) / vec2(210.,43.)).b;
-    col *= 1. + relief * stone * ((strata-.5)*.95 - cracks*.25);
-    n = normalize(n + relief * (micro * (.93 + .46*stone) + weights.y * vec3(fine.r-.5,0.,fine.g-.5)*.57));
-    col *= 1. + relief * (.76*(grain.b-.5) + .72*(fine.b-.5) + .38*(grain.a-.5));
-    // To sprekkesett i steile flater. Forskyt skjæringslinjene med
-    // terrengfast støy og filtrer bort detaljer mindre enn en piksel.
-    vec2 wall = vec2(pos.x*.78 + pos.z*.63, pos.y);
-    vec2 joint = mat2(.093,.013,-.026,.047)*wall;
-    joint += .24 * vec2(n2,streak) + .11 * vec2(n3,grain.b);
-    vec2 width = max(fwidth(joint),vec2(.004));
-    vec2 ridge = abs(fract(joint + .5)-.5);
-    vec2 fissure = (1.-smoothstep(vec2(.003),width+.027,ridge))
-                 * (1.-smoothstep(vec2(.04),vec2(.19),width));
-    float cliff = stone * (1.-smoothstep(.38,.90,nTrue.y)) * relief;
-    float seam = max(fissure.x,fissure.y);
-    col *= 1.-cliff * (.38*seam + .12*(.5-streak));
-    vec3 split = vec3(.78,-.25,.63)*sign(fract(joint.x)-.5)*fissure.x
-               + vec3(.13,.96,.1)*sign(fract(joint.y)-.5)*fissure.y;
-    n = normalize(n + cliff*.34*(split-n*dot(split,n)));
-    col += vec3(.009,.012,.003) * relief * (1.-stone) * smoothstep(.48,.83,fine.b);
+    float bare = 1.-snowCover;
+    n = normalize(n + bare*bump);
+    col *= (1. + bare*bedrock*rockTone) * (1. + (1.-.84*snowCover)*grainTone);
+    col += vec3(.009,.012,.003) * bare * fleck;
   }
 
   // Lys
@@ -529,7 +549,7 @@ function shader(type, src) {
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   return s;
 }
-const UNIFORMS = ['uShade','uCoarse','uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'];
+const UNIFORMS = ['uShade','uCoarse','uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uStone','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uMapSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'];
 // Skyggekartet tegnes som én trekant over hele teksturen.
 const SHADE_VERT = `#version 300 es
 out vec2 vUV;
@@ -738,13 +758,67 @@ function createDetailTexture() {
     data[i++] = encode(425*at(x,y));
     data[i++] = 255 * random();
   }
-  gl.activeTexture(gl.TEXTURE2);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  everyProgram(U => gl.uniform1i(U.uDetail, 2));
+  function upload(unit, name) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.useProgram(PROGS.naer.prog);
+    gl.uniform1i(PROGS.naer.U[name], unit);
+  }
+  upload(2, 'uDetail');
+
+  // Legg to størrelser med bruddflater over hverandre. Hver blokk har
+  // egen høyde og helning. Avstanden til neste blokk gir en smal fuge.
+  const rock = new Float32Array(size * size);
+  data.fill(0);
+  function blocks(cols, rows, skew, gain) {
+    const sites = Float32Array.from({ length: cols*rows*5 }, random);
+    // Regn ut sentrum, høyde og helning én gang per blokk. To ekstra
+    // rader på hver kant dekker både forskyvningen og søket etter naboer.
+    const stride = 5*(cols+4), tiles = new Float64Array(stride*(rows+4));
+    for (let j = -2, k = 0; j < rows+2; j++) for (let i = -2; i < cols+2; i++) {
+      const a = 5 * (((j+rows)%rows)*cols + (i+cols)%cols);
+      tiles[k++] = i+.15+.70*sites[a];
+      tiles[k++] = j+.15+.70*sites[a+1];
+      tiles[k++] = sites[a+2]-.5;
+      tiles[k++] = sites[a+3]-.5;
+      tiles[k++] = sites[a+4]-.5;
+    }
+    for (let y = 0, k = 0; y < size; y++) for (let x = 0; x < size; x++, k++) {
+      const u = (x + 5*at(x,y)) * cols/size;
+      const v = (y + 5*at(y,x+72)) * rows/size;
+      const start = (Math.floor(v)+1)*stride + (Math.floor(u)+1)*5;
+      let first = Infinity, second = Infinity, height = 0;
+      for (let j = 0, b = start; j < 3; j++, b += stride) {
+        for (let a = b; a < b+3*5; a += 5) {
+          const dx = u-tiles[a], dy = v-tiles[a+1];
+          const d = dx*dx + dy*dy + skew*dx*dy;
+          if (d < first) {
+            second = first; first = d;
+            height = tiles[a+2] + dx*tiles[a+3] + dy*tiles[a+4];
+          } else if (d < second) second = d;
+        }
+      }
+      // La sprekkene dø ut underveis så de ikke tegner lukkede polygoner.
+      const cut = Math.max(0, Math.min(1, .32 + 4*at(x+rows,y+cols)));
+      const seam = Math.max(0, 1 - (second-first)*size/(3*cols)) * cut;
+      rock[k] += gain*(height*(.56+.44*cut)-.28*seam);
+      data[4*k+3] = Math.max(data[4*k+3], 255*seam);
+    }
+  }
+  blocks(15, 6, .65, .58);
+  blocks(27, 35, -.36, .23);
+  for (let k = 0; k < field.length; k++) field[k] = rock[k] + .22*field[k];
+  for (let y = 0, k = 0; y < size; y++) for (let x = 0; x < size; x++, k++) {
+    data[4*k] = encode(520*(at(x-1,y)-at(x+1,y)));
+    data[4*k+1] = encode(520*(at(x,y-1)-at(x,y+1)));
+    data[4*k+2] = encode(255*field[k]);
+  }
+  upload(10, 'uStone');
 }
-let drawSky, horizonReady = false, wideReady = false;
+let drawSky, horizonReady = false, wideReady = false, horizonLoading = false;
 let rough = false, light = false, skySamples = () => {};      // grovt terreng og lett modus i flyet, se adapt()
 async function loadHorizon() {
   if (FJELL.panorama) {
@@ -1108,7 +1182,8 @@ function draw() {
   if (flying) {
     if (!drawSky) {
       flightPrograms();
-      loadHorizon();
+      horizonLoading = true;
+      loadHorizon().finally(() => { horizonLoading = false; });
       loadRegion(season);
       createDetailTexture();
       drawSky = createSky();
@@ -1754,6 +1829,7 @@ Promise.all([loadTexture('terrain.png' + ver, 0, gl.LINEAR), loadTexture('mask.p
     gl.uniform1i(U.uTerrain, 0); gl.uniform1i(U.uMask, 1); gl.uniform1i(U.uShade, 9);
     gl.uniform2f(U.uTexSize, size[0], size[1]); shade.size = [size[0], size[1]];
     gl.uniform2f(U.uExtent, EXTENT[0], EXTENT[1]);
+    gl.uniform3fv(U.uMapSun, mapSun);
     gl.uniform1f(U.uPeak, FJELL.peak); gl.uniform1f(U.uLow, FJELL.low || 0);
     gl.uniform1f(U.uTree, FJELL.treeline); gl.uniform1f(U.uSnowLine, FJELL.snowline);
   });
@@ -1767,8 +1843,12 @@ requestAnimationFrame(frame);
 // Opptak (tools/record.mjs): tegner ett bestemt tidspunkt og returnerer bildet.
 window.fjellOpptak = {
   get klar() { return ready && !loadingSeason; },
+  get aarstid() { return ['uten satellitt', 'summer', 'winter'][season]; },
   lengde: T_END,
-  get horisont() { return (horizonReady || !FJELL.horizon) && !regionLoading.has(season); },     // fjernterrenget lastes første gang man flyr
+  // Vent til også et eventuelt reserveforsøk er avsluttet. Ved eksplisitt
+  // årstid krever opptaksverktøyet i tillegg at riktig panorama er klart.
+  get horisont() { return !!drawSky && !horizonLoading && !regionLoading.has(season); },
+  get panorama() { return FJELL.panorama ? wideReady && regionReady.has(season) : !FJELL.horizon || horizonReady; },
   get fly() { const g = captureFlight; return g ? { speed: g.speed, climb: g.climb, bank: g.r[1] } : null; },
   // inne: sett fra seilflyet. true eller 'pilot' = cockpit med instrumenter, 'follow' = følgekamera. blikk: se til siden (rad)
   bilde(tid, drift, dist = 1.25, flytid = null, ned = 0, inne = false, blikk = 0) {

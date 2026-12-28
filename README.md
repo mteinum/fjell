@@ -102,7 +102,10 @@ uv run --python 3.12 --with rasterio --with numpy --with pillow tools/panorama.p
 ```sh
 node tools/record.mjs out.mp4 --web site --page stetind/ --size 1080
 node tools/record.mjs --web site --page stetind/ --flight pilot --still cockpit.jpg
+node tools/record.mjs --page trollveggen/ --season winter --flight follow --from 98 --width 1280 --height 720 --still winter.jpg
 ```
+
+Use `--season summer` or `--season winter` for repeatable captures. The recorder checks the selected satellite image and waits for the matching panorama when filming a flight. If required imagery is missing, recording stops with an error. Omit `--season` to allow the site's usual fallback.
 
 ## Data and credits
 

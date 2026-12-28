@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Tar opp byggeanimasjonen i web/index.html som MP4, bilde for bilde.
+// Tar opp byggeanimasjonen eller flyturen som MP4, bilde for bilde.
 // Bruk:  node tools/record.mjs [ut.mp4] [--web site --page stetind/] [--size 1080] [--fps 30] [--hold 3]
 //        node tools/record.mjs --web site --page stetind/ --still thumb.jpg   (ett stillbilde av sluttilstanden)
+// --season summer|winter velger og kontrollerer årstid både på kartet og i flyet.
 // Krever Google Chrome og ffmpeg. Ingen npm-pakker.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -26,9 +27,11 @@ const FLIGHT = str('flight', null), LOG = str('log', null);
 const FROM = opt('from', 8), DUR = opt('dur', 6), PAN = opt('pan', 0), DPR = opt('dpr', 1);
 const RIDE = opt('ride', 0);   // --ride: sekunder fra cockpiten i seilflyet til slutt, etter --hold
 const PAGE = str('page', 'stetind/'), STILL = str('still', null), AT = opt('at', 0);   // --at: sekunder etter at fjellet er ferdig
+const SEASON = str('season', null);
+if (SEASON !== null && !['summer', 'winter'].includes(SEASON)) throw new Error('Bruk --season summer eller --season winter');
 const out = path.resolve(args[0] ?? 'fjell.mp4');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 const server = createServer(async (req, res) => {
   try {
@@ -53,7 +56,9 @@ const wsBase = await new Promise((resolve, reject) => {
   chrome.on('exit', () => reject(new Error('Chrome startet ikke')));
 });
 const debugPort = new URL(wsBase).port;
-const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?http://127.0.0.1:${port}/${PAGE}`, { method: 'PUT' })).json();
+const pageURL = new URL(`http://127.0.0.1:${port}/${PAGE}`);
+if (SEASON) pageURL.hash = SEASON;
+const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageURL.href)}`, { method: 'PUT' })).json();
 
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
@@ -75,15 +80,27 @@ try {
     if (i > 150) throw new Error('Siden ble ikke klar (mangler terrain.png/mask.png?)');
     await new Promise(r => setTimeout(r, 200));
   }
+  if (SEASON) {
+    const actual = await evaluate('window.fjellOpptak.aarstid');
+    if (actual !== SEASON) throw new Error(`Ba om ${SEASON}, men fikk ${actual}. Sjekk ${PAGE}${SEASON}.webp`);
+  }
   await evaluate(`document.querySelector('.hud').hidden = true; document.documentElement.style.overflow = 'hidden';
     document.getElementById('gl').style.cssText = 'position:fixed;left:0;top:0;width:${W / DPR}px;height:${H / DPR}px'; 0`);
   const length = await evaluate('window.fjellOpptak.lengde');
   const writeOut = async (file, url) => (await import('node:fs/promises')).writeFile(path.resolve(file), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+  if (FLIGHT || (RIDE > 0 && !STILL)) {
+    // Varm opp flyvisningen også når opptaket starter med kartet.
+    await evaluate(`window.fjellOpptak.bilde(${length}, 0, 1, 1, 0, 'pilot'); 0`);
+    for (let i = 0; !(await evaluate('window.fjellOpptak.horisont')); i++) {
+      if (i > 300) throw new Error('Fjernterrenget ble ikke lastet');
+      await new Promise(r => setTimeout(r, 200));
+    }
+    if (SEASON && !(await evaluate('window.fjellOpptak.panorama'))) {
+      throw new Error(`Mangler fjernterreng eller satellittbilde for ${SEASON} i ${PAGE}`);
+    }
+  }
   if (FLIGHT) {
     const shot = (time, total) => `window.fjellOpptak.bilde(${length}, 0, 1, ${FROM + time}, 0, '${FLIGHT}', ${PAN ? PAN * Math.sin(Math.PI * time / total) ** 2 : 0})`;
-    await evaluate(shot(0, DUR));                    // første bilde setter i gang lasting av fjernterrenget
-    for (let i = 0; !(await evaluate('window.fjellOpptak.horisont')); i++) { if (i > 300) throw new Error('Fjernterrenget ble ikke lastet'); await new Promise(r => setTimeout(r, 200)); }
-    await new Promise(r => setTimeout(r, 300));
     if (STILL) { await writeOut(STILL, await evaluate(shot(0, DUR))); console.log(`skrev ${path.resolve(STILL)}`); }
     else {
       const frames = Math.round(DUR * FPS), log = [];
