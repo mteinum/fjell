@@ -34,19 +34,10 @@ float edgeDistance(vec2 xz, vec2 extent) {
 }
 `;
 
-const VERT = `#version 300 es
-precision highp float;
-precision highp sampler2D;
-layout(location=0) in vec2 aUV;
+// Hjørnene under trær og steiner må ha nøyaktig samme høyde som i terrengnettet.
+const HEIGHT = `
 uniform sampler2D uTerrain;
 uniform vec2 uTexSize;
-uniform mat4 uViewProj;
-uniform float uDisp;
-uniform vec2 uExtent;
-${DISTANCE}
-out vec2 vUV;
-out vec3 vWorld;
-
 float hAt(ivec2 p) {
   vec4 t = texelFetch(uTerrain, clamp(p, ivec2(0), ivec2(uTexSize) - 1), 0);
   return (t.r * 65280.0 + t.g * 255.0) / 20.0;
@@ -54,7 +45,19 @@ float hAt(ivec2 p) {
 float height(vec2 uv) {
   vec2 x = uv * uTexSize - 0.5; ivec2 i = ivec2(floor(x)); vec2 f = fract(x);
   return mix(mix(hAt(i), hAt(i + ivec2(1,0)), f.x), mix(hAt(i + ivec2(0,1)), hAt(i + ivec2(1,1)), f.x), f.y);
-}
+}`;
+
+const VERT = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+layout(location=0) in vec2 aUV;
+uniform mat4 uViewProj;
+uniform float uDisp;
+uniform vec2 uExtent;
+${HEIGHT}
+${DISTANCE}
+out vec2 vUV;
+out vec3 vWorld;
 void main() {
   if (uFarPass) {
     // Én trekantstripe per rad, uten ekstra indeks- eller vertexbuffer.
@@ -97,6 +100,20 @@ float weather(vec2 km) {
   return fbm(p + .32 * noise(p * 1.9)) + .035*noise(p*41.);
 }`;
 
+const TREE_FADE = `
+uniform float uTreeRange;
+float treeFade(float km) {
+  return 1.-smoothstep(.48,1.,km/uTreeRange);
+}`;
+
+// Samme fargeprøve avgjør hvor snøen dekker bakken og små objekter.
+const SNOW_SIGNAL = `
+float snowSignal(vec3 rgb, float mottling) {
+  float white = smoothstep(.40,.82,min(rgb.r,rgb.b)+mottling);
+  float shaded = smoothstep(.24,.56,rgb.b+mottling) * smoothstep(.02,.16,rgb.b-rgb.r);
+  return max(white,shaded);
+}`;
+
 // Felles solfarge og horisont i himmelen, fjorden og fjellene.
 const ATMOSPHERE = `
 uniform float uWideExtent;
@@ -133,6 +150,9 @@ uniform bool uHasRegion;
 ${ATMOSPHERE}
 uniform int uSeason;
 uniform sampler2D uDetail, uStone;
+uniform sampler2D uHabitat, uCrowns;
+${TREE_FADE}
+${SNOW_SIGNAL}
 uniform sampler2D uMask;      // R = vann, G = omgivelseslys, B = konkavitet
 uniform vec2 uTexSize;
 uniform vec2 uExtent;
@@ -309,6 +329,8 @@ void main() {
   }
   float n1 = fbm(w * 1.3), n2 = fbm(w * 6.0 + 9.0), n3 = fbm(w * 28.0 + 3.0);
   float streak = fbm(vec2(w.x * 30.0 + w.y * 6.0, h * 0.02));
+  bool details = FLYING && uTreeRange>0.;
+  vec4 habitat = details ? texture(uHabitat,vUV) : vec4(0.);
 
   // Grå plate, og høydekartet lagt på som gråtone
   vec3 col = vec3(0.60, 0.585, 0.56);
@@ -326,6 +348,7 @@ void main() {
   vec3 heath  = mix(vec3(0.135, 0.186, 0.074), vec3(0.28, 0.256, 0.105), n2);
   vec3 alpine = mix(vec3(0.31, 0.31, 0.20), vec3(0.38, 0.36, 0.27), n3);
   vec3 veg = mix(forest, heath, smoothstep(uTree - 95.0, uTree + 95.0, e + slope * 250.0));
+  if (details) veg = mix(heath,forest,habitat.r);
   veg = mix(veg, alpine, smoothstep(uTree + 235.0, uTree + 535.0, e));
   veg *= (0.72 + 0.56 * n3) * mix(0.74, 1.08, ao);
   col = mix(col, veg, revealSoft(uVeg, n2) * (1.0 - water));
@@ -345,6 +368,7 @@ void main() {
   // Lys ur og grus i søkk og slake renner
   float scree = smoothstep(0.56, 0.70, conc + (n2 - 0.5) * 0.12) * (1.0 - smoothstep(0.10, 0.32, slope))
               * smoothstep(120.0, 380.0, e);
+  if (details) scree = habitat.g;
   col = mix(col, vec3(0.60, 0.57, 0.49) * (0.85 + 0.3 * n3),
             scree * 0.7 * reveal(clamp(uRock * 2.0 - 1.0, 0.0, 1.0), n2) * (1.0 - water));
 
@@ -403,9 +427,7 @@ void main() {
     float winter = uSeason == 2 ? 1. : 0.;
     float mottling = (n3-.5)*.16 + (d1-.5)*.07*near;
     float steep = 1.-smoothstep(.37,.79,nTrue.y + mottling + .14*(conc-.5));
-    float white = smoothstep(.40,.82, min(rgb.r,rgb.b)+mottling);
-    float shadedSnow = smoothstep(.24,.56, rgb.b+mottling) * smoothstep(.02,.16,rgb.b-rgb.r);
-    float pack = max(white,shadedSnow);
+    float pack = snowSignal(rgb,mottling);
     // Fjorden er åpen, høytliggende tjern kan være snødekte.
     ice = layer * winter * water * smoothstep(15.,80.,h) * smoothstep(.24,.5,brightness);
     pack *= 1.-steep*(.76+.22*streak);
@@ -429,6 +451,13 @@ void main() {
     n = normalize(n + bare*bump);
     col *= (1. + bare*bedrock*rockTone) * (1. + (1.-.84*snowCover)*grainTone);
     col += vec3(.009,.012,.003) * bare * fleck;
+
+    // Små blokker og skygger i ura er synlige også mellom de store steinene.
+    vec4 chips = texture(uStone, vWorld.xz/.052);
+    float rubble = habitat.g * bare * (1.-water);
+    col = mix(col, vec3(.265,.246,.224)*(.58+.74*n3), rubble*.62);
+    col *= 1. + rubble * (1.3*(chips.b-.5)-.62*chips.a);
+    n = normalize(n + vec3(chips.r-.5,0.,chips.g-.5)*rubble*1.65);
   }
 
   // Lys
@@ -444,6 +473,23 @@ void main() {
   vec3 skyC = vec3(0.42, 0.54, 0.72) * 0.60;
   vec3 lit = col * (sunC * ndl * sunVis + skyC * amb * (0.6 + 0.4 * n.y)
            + vec3(0.30, 0.26, 0.20) * 0.10 * amb);
+
+  if (details) {
+    // Kronene fanger lys også på tvers av bakken. Bruk samme rekkevidde
+    // som enkelttrærne og la det sammenhengende dekket overta gradvis.
+    float trees = treeFade(length(vWorld-uEye));
+    vec4 crown = texture(uCrowns,vWorld.xz/.256+vec2(n1,n2)*.15);
+    float wood = habitat.r * (1.-water) * (1.-smoothstep(uTree-12.,uTree,h));
+    if (uSeason!=2) wood *= 1.-snowCover;
+    float canopy = wood * (1.-.76*trees*trees);
+    vec3 leaves = mix(vec3(.026,.044,.037),vec3(.076,.102,.056),.45*habitat.a+.55*crown.a);
+    float frost = max(snowCover,uSeason==2 ? .50 : 0.);
+    leaves = mix(leaves,vec3(.34,.44,.55),frost*(.09+.53*crown.b));
+    float light = clamp(.34+.26*nTrue.y+dot(crown.rg-.5,uSun.xz),0.,1.)*sunVis;
+    vec3 tops = leaves*(vec3(.51,.61,.68)*amb+light*vec3(.85,.79,.61));
+    tops *= .47+1.37*crown.b;
+    lit = mix(lit,tops,canopy*.83);
+  }
 
   // Vann: mørk fjord med himmelrefleks og solglitter
   float wk = water * uWater * (1.-ice);
@@ -549,7 +595,7 @@ function shader(type, src) {
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   return s;
 }
-const UNIFORMS = ['uShade','uCoarse','uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uStone','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uMapSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'];
+const UNIFORMS = ['uShade','uCoarse','uTerrain','uSatellite','uRegion','uHasRegion','uWide','uWideExtent','uLight','uSeason','uMask','uDetail','uStone','uHabitat','uCrowns','uTreeRange','uExtended','uFarMap','uFarPass','uTexSize','uViewProj','uDisp','uExtent','uSun','uMapSun','uEye','uMap','uVeg','uRock','uSnow','uWater','uPeak','uLow','uTree','uSnowLine','uShadow','uHaze'];
 // Skyggekartet tegnes som én trekant over hele teksturen.
 const SHADE_VERT = `#version 300 es
 out vec2 vUV;
@@ -835,141 +881,375 @@ async function loadHorizon() {
   } catch (err) { console.warn('Bruker lokal horisont:', err); }
 }
 
-// Fast rutenett i terrengkoordinater. Bare cellene rundt kameraet sendes
-// til skjermkortet. Samme frø gir samme tre uansett hvor flyet er.
-const TREE_VERT = `#version 300 es
+// Lag to kart på skjermkortet ved første flytur. Det ene følger fjellet.
+// Det andre er en sømløs rute med trekroner som kan filtreres på avstand.
+const COVER_FRAG = `#version 300 es
 precision highp float;
 precision highp sampler2D;
+in vec2 vUV;
+out vec4 outColor;
 uniform sampler2D uTerrain, uMask;
+uniform vec2 uExtent;
+uniform float uTree;
+uniform bool uTile;
+${WEATHER}
+float meters(vec2 uv) {
+  return dot(texture(uTerrain,uv).rg,vec2(65280.,255.))*.05;
+}
+vec4 crowns(vec2 p, float period) {
+  vec2 cell = floor(p), tilt = vec2(0.);
+  float peak = 0., tone = .5;
+  for (int i=-1; i<=1; i++) for (int j=-1; j<=1; j++) {
+    vec2 offset = vec2(i,j);
+    vec2 seed = mod(cell+offset,period);
+    vec2 d = fract(p)-offset-.1-.8*vec2(hash(seed+8.),hash(seed+71.));
+    d /= .42+.38*hash(seed+31.);
+    float y = (1.-dot(d,d))*(.65+.35*hash(seed+41.));
+    if (y>peak) { peak = y; tilt = d; tone = hash(seed+13.); }
+  }
+  return vec4(.5+.5*tilt,peak,tone);
+}
+void main() {
+  if (uTile) {
+    // Enkeltkroner på ca. 8 m og større grupper som fortsatt synes når
+    // flere trær havner i samme piksel. RG = helning, B = høyde, A = fargetone.
+    vec4 tree = crowns(vUV*32.,32.);
+    vec4 group = crowns(vUV*11.+.23,11.);
+    outColor = mix(tree,group,.33);
+    return;
+  }
+  vec3 mask = texture(uMask,vUV).rgb;
+  vec2 xz = (vUV-.5)*uExtent;
+  float h = meters(vUV);
+  vec2 dx = .008/uExtent;
+  vec2 grad = vec2(meters(vUV+vec2(dx.x,0.))-meters(vUV-vec2(dx.x,0.)),
+                   meters(vUV+vec2(0.,dx.y))-meters(vUV-vec2(0.,dx.y)))/16.;
+  float slope = length(grad);
+  // Ur under en bratt vegg, med størst tetthet i søkk. Sammenlign
+  // stigningen i bakken her med høydeforskjellen lenger opp.
+  vec2 up = grad/max(.01,slope)/uExtent;
+  float rise = max((meters(vUV+.10*up)-h)/100., (meters(vUV+.25*up)-h)/250.);
+  float hollow = smoothstep(.42,.79,mask.b);
+  float cluster = noise(xz*24.);
+  float scree = smoothstep(.39,.97,rise+.25*hollow) * smoothstep(.065,.32,slope)
+              * (1.-smoothstep(.70,.98,slope)) * (.47+.53*hollow);
+  scree = smoothstep(.08,.76,scree*(.44+1.27*cluster));
+  float cover = .70*noise(xz*5.6)+.30*noise(xz*27.);
+  float line = uTree-(1.-cover)*min(140.,uTree*.5);
+  float forest = smoothstep(.19,.57,cover) * (1.-smoothstep(.47,.74,slope))
+               * smoothstep(0.,min(65.,uTree*.5),line-h) * (1.-scree);
+  // På de ytterste øyene er også trærne under tregrensen lave og spredte.
+  forest *= mix(.32,1.,smoothstep(40.,235.,uTree));
+  float scrub = smoothstep(.36,.69,noise(xz*13.)*.58+cluster*.42)
+              * (1.-smoothstep(.47,.76,slope)) * (1.-smoothstep(uTree+105.,uTree+335.,h))
+              * (1.-scree) * (1.-forest);
+  float margin = min(uExtent.x*.5-abs(xz.x),uExtent.y*.5-abs(xz.y));
+  float land = smoothstep(3.,9.,h)*(1.-smoothstep(.015,.27,mask.r))*smoothstep(.32,.56,margin);
+  outColor = vec4(land*vec3(forest,scree,scrub),cover);
+}`;
+
+function detailProgram(vertex, fragment) {
+  const program = gl.createProgram();
+  for (const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const part = shader(type,src);
+    gl.attachShader(program,part);
+    gl.deleteShader(part);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc = name => gl.getUniformLocation(program,name);
+  gl.uniform1i(loc('uTerrain'),0); gl.uniform1i(loc('uMask'),1);
+  gl.uniform2fv(loc('uExtent'),EXTENT);
+  gl.uniform1f(loc('uTree'),FJELL.treeline);
+  return {program,loc};
+}
+
+function createCover() {
+  const {program,loc} = detailProgram(SHADE_VERT,COVER_FRAG);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.bindVertexArray(null);
+  gl.disable(gl.DEPTH_TEST);
+  function bake(unit, w, h, tile) {
+    gl.activeTexture(gl.TEXTURE0+unit);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+    gl.uniform1i(loc('uTile'),tile);
+    gl.viewport(0,0,w,h);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  bake(11,shade.size[0]>>1,shade.size[1]>>1,false);
+  bake(12,512,512,true);
+  gl.enable(gl.DEPTH_TEST);
+  gl.deleteFramebuffer(fbo);
+  gl.deleteProgram(program);
+  gl.useProgram(PROGS.naer.prog);
+  gl.uniform1i(PROGS.naer.U.uHabitat,11);
+  gl.uniform1i(PROGS.naer.U.uCrowns,12);
+}
+
+// Kandidatene ligger fast i verden. Avstanden til kameraet styrer bare
+// hvor mange celler vi undersøker og hvor synlige objektene er.
+const DETAIL_VERT = stone => `#version 300 es
+#define STONE ${stone ? 1 : 0}
+precision highp float;
+precision highp sampler2D;
+${HEIGHT}
+${WEATHER}
+${TREE_FADE}
+${SNOW_SIGNAL}
+uniform sampler2D uMask, uHabitat, uSunMask, uSatellite;
 uniform vec2 uExtent, uGrid;
 uniform vec3 uEye, uSun;
-uniform float uTree;
+uniform float uTree, uSnowLine, uStep;
 uniform mat4 uVP;
-uniform int uCells;
-uniform bool uShade;
+uniform int uCells, uSeason;
+uniform bool uShadowPass, uSimple, uWide;
 out vec2 local;
 flat out vec4 traits;
-flat out float side;
-${WEATHER}
-float elevation(vec2 pos) {
-  vec2 size = vec2(textureSize(uTerrain, 0));
-  vec2 p = pos * size - .5;
-  ivec2 ij = ivec2(floor(p));
-  vec2 f = fract(p);
-  vec2 rg = mix(mix(texelFetch(uTerrain,ij,0).rg, texelFetch(uTerrain,ij+ivec2(1,0),0).rg, f.x),
-                mix(texelFetch(uTerrain,ij+ivec2(0,1),0).rg, texelFetch(uTerrain,ij+ivec2(1,1),0).rg,f.x), f.y);
-  return dot(rg, vec2(65280.,255.)) / 20000.;
+#if STONE
+out vec3 world;
+// Én kantet blokk med avsmalnende, skrå topp. Nederste ring går ned i bakken.
+const vec3 block[10] = vec3[10](
+  vec3(-.95,-.58,-.47), vec3(.43,-.61,-.93), vec3(.96,-.57,-.06),
+  vec3(.44,-.63,.86), vec3(-.87,-.61,.64),
+  vec3(-.76,.49,-.46), vec3(.16,.91,-.68), vec3(.67,.57,.05),
+  vec3(.26,.40,.69), vec3(-.58,.32,.53));
+#endif
+
+// Samme diagonal som i idx og lowBuffer, også i en eventuell kort siste rute.
+float ground(vec2 uv, out vec2 slope) {
+  vec2 lo = floor(uv*uGrid/uStep)*uStep;
+  vec2 hi = min(lo+uStep,uGrid);
+  vec2 f = (uv*uGrid-lo)/(hi-lo);
+  bool lower = f.x+f.y <= 1.;
+  vec2 start = (lower ? lo : hi)/uGrid;
+  vec2 end = (lower ? hi : lo)/uGrid;
+  float base = height(start);
+  vec2 adjacent = vec2(height(vec2(end.x,start.y)),height(vec2(start.x,end.y)));
+  slope = (adjacent-base)*.001/((end-start)*uExtent);
+  return base*.001 + dot(slope,(uv-start)*uExtent);
+}
+
+float snowAt(vec2 uv, float h) {
+  if (uSeason==0) {
+    float hollow = textureLod(uMask,uv,0.).b-.5;
+    vec2 w = uv*uExtent;
+    float level = h + (fbm(w*1.3)-.5)*260. + (fbm(w*6.+9.)-.5)*140. + hollow*380.;
+    return smoothstep(uSnowLine-155.,uSnowLine-65.,level);
+  }
+  return snowSignal(textureLod(uSatellite,uv,0.).rgb,.025);
 }
 void main() {
   gl_Position = vec4(2.,2.,2.,1.);
   const float spacing = .008;
-  vec2 cell = floor(uEye.xz/spacing) + vec2(gl_InstanceID % uCells, gl_InstanceID / uCells) - float(uCells/2);
-  vec2 xz = (cell + vec2(hash(cell + 8.),hash(cell + 71.))) * spacing;
-  vec2 uv = xz/uExtent + .5;
-  if (min(uExtent.x*.5-abs(xz.x),uExtent.y*.5-abs(xz.y)) < .30) return;
-  float seed = hash(cell + 17.);
-  float cover = noise(xz*5.6) * .7 + noise(xz*27.) * .3;
-  if (seed > smoothstep(.19,.57,cover)) return;
-  vec4 mask = textureLod(uMask,uv,0.);
-  if (mask.r > .06) return;
-  vec4 ground = textureLod(uTerrain,uv,0.);
-  float meters = dot(ground.rg,vec2(65280.,255.)) / 20.;
-  vec4 clip = uVP * vec4(xz.x,meters*.001,xz.y,1.);
+  vec2 cell = floor(uEye.xz/spacing) + vec2(gl_InstanceID%uCells,gl_InstanceID/uCells) - float(uCells/2);
+  vec2 xz = (cell + vec2(hash(cell+8.),hash(cell+71.))) * spacing;
+  vec2 uv = xz/uExtent+.5;
+  // Hele trekanten må ligge innenfor den lokale modellen, før høydene
+  // blandes med fjernterrenget de siste 300 meterne.
+  if (any(greaterThan(abs(xz),uExtent*.5-.30-uStep*uExtent/uGrid))) return;
+  vec4 habitat = textureLod(uHabitat,uv,0.);
+  float seed = hash(cell+17.);
+  float variety = hash(cell+41.);
+#if STONE
+  if (seed >= habitat.g*.84 || (uSimple && variety<.62)) return;
+#else
+  // Én plass per rute. Steinen og treet kan aldri få samme fotpunkt.
+  if (seed < habitat.g*.84) return;
+  bool shrub = 1.-seed >= habitat.r;
+  if (shrub && (uSimple || hash(cell+121.) >= habitat.b*.8)) return;
+#endif
+  vec4 terrain = textureLod(uTerrain,uv,0.);
+  float meters = dot(terrain.rg,vec2(65280.,255.))*.05;
+  vec4 clip = uVP*vec4(xz.x,meters*.001,xz.y,1.);
   if (clip.w < 0. || any(greaterThan(abs(clip.xy),vec2(clip.w+.095)))) return;
-  float treeLine = uTree - (1.-cover)*min(140.,uTree*.5);
-  if (meters < 3. || meters >= treeLine) return;
-  float dist = length(vec3(xz,meters*.001) - uEye.xzy);
-  float fade = 1.-smoothstep(.54,1.,dist/(float(uCells)*spacing*.48));
-  if (fade < .06) return;
-  // Samme diagonal og interpolasjon som i terrengnettet, så røttene sitter fast.
-  vec2 grid = uv*uGrid;
-  vec2 f = fract(grid);
-  float direction = f.x + f.y > 1. ? -1. : 1.;
-  vec2 start = (floor(grid) + (direction < 0. ? 1. : 0.)) / uGrid;
-  vec2 delta = direction/uGrid;
-  float base = elevation(start);
-  vec2 slope = (vec2(elevation(start+vec2(delta.x,0.)), elevation(start+vec2(0.,delta.y))) - base) / (delta*uExtent);
+  float dist = length(vec3(xz,meters*.001)-uEye.xzy);
+#if STONE
+  float fade = 1.-smoothstep(.58,1.,dist/(float(uCells)*spacing*.48));
+#else
+  float fade = shrub ? 1.-smoothstep(.27,.55,dist) : treeFade(dist);
+#endif
+  if (fade < .02 || textureLod(uMask,uv,0.).r > .035) return;
+  vec2 slope;
+  float y = ground(uv,slope);
   float steep = length(slope);
-  if (steep > .74 || steep + seed*.35 > .85) return;
-  float y = base + dot(slope,(uv-start)*uExtent);
-  float size = (.006 + .010*hash(cell+41.)) * fade * (1.-.5*steep) * smoothstep(0.,min(65.,treeLine*.5),treeLine-meters);
-  if (size < .001) return;
-  vec2 toEye = normalize(uEye.xz-xz + .000001);
-  vec2 right = vec2(toEye.y,-toEye.x);
-  local = vec2(float(gl_VertexID % 2)*2.-1.,float(gl_VertexID/2));
-  vec2 offset = right * local.x * .42 * size;
-  if (uShade) {
-    offset = size * (vec2(uSun.z,-uSun.x)*local.x*.44 - uSun.xz * local.y / max(.42,uSun.y));
-    y += dot(slope,offset) + .00032;
+  float light = uWide ? textureLod(uSunMask,uv,0.).r : terrain.b;
+#if STONE
+  if (steep > .95 || steep < .055) return;
+  float snow = snowAt(uv,meters);
+  float radius = (.001+.0034*variety*variety)*sqrt(fade)*(1.-smoothstep(.22,.77,snow));
+  if (radius < .0003) return;
+  traits = vec4(hash(cell+29.),variety,light,fade);
+  if (uShadowPass) {
+    local = vec2(float(gl_VertexID%2),float(gl_VertexID/2))*2.-1.;
+    vec2 shadow = local*1.36*radius - uSun.xz*radius*.65;
+    world = vec3(xz.x+shadow.x,y+dot(slope,shadow)+.00010,xz.y+shadow.y);
+    gl_Position = uVP*vec4(world,1.);
+    return;
+  }
+  vec3 p = block[gl_VertexID]*radius;
+  float angle = 6.283*hash(cell+21.);
+  float c = cos(angle), s = sin(angle);
+  p.z *= .56+.57*hash(cell+55.);
+  p.y *= .72+.83*hash(cell+31.);
+  p.xz = mat2(c,s,-s,c)*p.xz;
+  world = vec3(xz.x+p.x,y+p.y+.68*dot(slope,p.xz),xz.y+p.z);
+  local = vec2(p.y/radius,snow);
+  gl_Position = uVP*vec4(world,1.);
+#else
+  if (steep > .76 || (!shrub && max(meters,y*1000.) >= uTree)) return;
+  float size;
+  if (shrub) {
+    size = (.00062+.00152*variety)*fade*(1.-smoothstep(.20,.78,snowAt(uv,meters)));
   } else {
-    // La trekronen vende litt opp mot kameraet når vi ser rett ned.
+    size = (.006+.010*variety) * (1.-.48*steep) * mix(.36,1.,smoothstep(40.,260.,uTree));
+    size *= sqrt(fade)*smoothstep(0.,min(53.,uTree*.5),uTree-meters);
+    if (uSeason!=2) size *= 1.-smoothstep(.3,.8,snowAt(uv,meters));
+  }
+  if (size < .00042) return;
+  vec2 toEye = normalize(uEye.xz-xz+.000001);
+  vec2 right = vec2(toEye.y,-toEye.x);
+  local = vec2(float(gl_VertexID%2)*2.-1.,float(gl_VertexID/2));
+  float width = shrub ? 1.12 : .42;
+  vec2 offset = right * local.x * width * size;
+  if (uShadowPass) {
+    offset = size * (vec2(uSun.z,-uSun.x)*local.x*width - uSun.xz*local.y/max(.42,uSun.y));
+    y += dot(slope,offset)+.00026;
+  } else {
     float down = clamp((uEye.y-y)/dist,0.,1.);
-    offset -= toEye * (local.y-.45) * down * size * .62;
+    offset -= toEye*(local.y-.12)*down*size*.62;
     y += (local.y-.12)*size;
   }
-  gl_Position = uVP * vec4(xz.x+offset.x,y,xz.y+offset.y,1.);
-  side = dot(right,uSun.xz);
-  traits = vec4(seed, hash(cell+31.), ground.b, fade * smoothstep(.001,.006,size));
+  gl_Position = uVP*vec4(xz.x+offset.x,y,xz.y+offset.y,1.);
+  float kind = shrub ? -variety-.01 : hash(cell+31.);
+  traits = vec4(dot(right,uSun.xz),kind,light,fade);
+#endif
 }`;
-const TREE_FRAG = `#version 300 es
+
+const STONE_FRAG = `#version 300 es
 precision highp float;
-uniform bool uShade, uWinter;
+uniform vec3 uSun;
+uniform bool uShadowPass;
+in vec3 world;
 in vec2 local;
 flat in vec4 traits;
-flat in float side;
+out vec4 outColor;
+${ATMOSPHERE}
+void main() {
+  if (uShadowPass) {
+    float shade = (1.-smoothstep(.23,1.,length(local)))*(.29+.38*traits.z);
+    outColor = vec4(.02,.04,.06,shade*traits.w);
+    return;
+  }
+  vec3 n = normalize(cross(dFdx(world),dFdy(world)));
+  vec3 stone = mix(vec3(.21,.205,.19),vec3(.47,.443,.391),traits.x);
+  stone = mix(stone,vec3(.73,.80,.87),local.y*smoothstep(.48,.93,n.y));
+  vec3 light = vec3(.53,.59,.67) + .17*n.y + directTint()*.63*max(0.,dot(n,uSun))*traits.z;
+  float contact = mix(.55,1.,smoothstep(-.21,.62,local.x));
+  outColor = vec4(stone*light*contact+vec3(.037,.043,.052),1.);
+}`;
+
+const TREE_FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+uniform bool uShadowPass;
+uniform int uSeason;
+in vec2 local;
+flat in vec4 traits;
 out vec4 outColor;
 ${WEATHER}
 void main() {
-  float y = local.y;
-  float x = local.x;
-  if (uShade) {
-    float radial = length(vec2(x, (y-.5)*2.));
-    outColor = vec4(.02,.05,.065, (1.-smoothstep(.18,1.,radial))*.52*traits.w*traits.z);
+  float y = local.y, x = local.x;
+  if (uShadowPass) {
+    float radial = length(vec2(x,(y-.5)*2.));
+    outColor = vec4(.02,.05,.065,(1.-smoothstep(.18,1.,radial))*.55*traits.w*traits.z);
     return;
   }
-  float grain = noise(local*vec2(9.,21.) + traits.x*60.);
+  float grain = noise(local*vec2(9.,21.)+traits.y*60.);
+  if (traits.y < 0.) {
+    float bush = 1.-smoothstep(.26,.65,traits.y+1.);
+    float tips = mix(.40+.49*grain,.86+.22*(grain-.5),bush);
+    if (y > tips*(1.-.78*x*x)) discard;
+    vec3 tint = mix(vec3(.46,.39,.19),vec3(.18,.27,.116),bush);
+    outColor = vec4(tint*(.52+.38*y+.41*traits.z)*(.72+.48*grain),1.);
+    return;
+  }
   float crown = length(vec2(x*1.12,(y-.59)*2.55));
-  float fir = abs(x)*1.18 + y + .09 * fract(6.*y);
-  float edge = mix(fir, crown, smoothstep(.22,.47,traits.y));
+  float fir = abs(x)*1.18 + y + .09*fract(6.*y);
+  float edge = mix(fir,crown,smoothstep(.22,.47,traits.y));
   bool trunk = abs(x) < .045 && y < .34;
-  if (!trunk && (edge + .39*(grain-.5) > .99 || y < .1)) discard;
-  float sun = max(0., .48 + .57*x*side + .32*y - .32*edge) * traits.z;
+  if (!trunk && (edge+.39*(grain-.5) > .99 || y < .1)) discard;
+  float sun = max(0.,.48+.57*x*traits.x+.32*y-.32*edge)*traits.z;
   vec3 leaf = mix(vec3(.104,.21,.16),vec3(.28,.38,.189),traits.y);
-  leaf *= (.73 + sun*.87) * (.72 + grain*.56) * (.7 + .42*y);
-  if (uWinter) leaf = mix(leaf*vec3(.72,.8,.96),vec3(.64,.73,.8),smoothstep(.64,1.24,y+.48*grain));
+  leaf *= (.73+sun*.87)*(.72+grain*.56)*(.7+.42*y);
+  if (uSeason == 2) leaf = mix(leaf*vec3(.72,.8,.96),vec3(.64,.73,.8),smoothstep(.64,1.24,y+.48*grain));
   if (trunk && y < .22) leaf = vec3(.14,.14,.105);
   outColor = vec4(mix(vec3(.215,.315,.23),leaf,.32+.68*traits.w),1.);
 }`;
 
-function createForest() {
-  const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, TREE_VERT));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, TREE_FRAG));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const uniform = name => gl.getUniformLocation(program, name);
-  const vpLoc = uniform('uVP'), eyeLoc = uniform('uEye'), shadeLoc = uniform('uShade'), winterLoc = uniform('uWinter');
-  const cellsLoc = uniform('uCells');
-  gl.uniform1i(uniform('uTerrain'), 0); gl.uniform1i(uniform('uMask'), 1);
-  gl.uniform2fv(uniform('uExtent'), EXTENT); gl.uniform2f(uniform('uGrid'), GX, GY);
-  const sunLoc = uniform('uSun'); gl.uniform1f(uniform('uTree'), FJELL.treeline);
+function treeCells() { return small || light ? 164 : 272; }
+function treeRange() { return treeCells()*.008*.48; }
+
+function createScenery() {
   const vao = gl.createVertexArray();
-  return (vp,eye) => {
-    gl.useProgram(program); gl.bindVertexArray(vao);
-    const cells = small || light ? 176 : 300;      // færre trær på mobil og i lett modus
-    gl.uniform1i(cellsLoc, cells);
-    gl.uniform3fv(sunLoc, SUN); gl.uniformMatrix4fv(vpLoc, false, vp); gl.uniform3fv(eyeLoc,eye);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    gl.uniform1i(winterLoc,season === 2);
-    gl.uniform1i(shadeLoc,1);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells*cells);
-    gl.disable(gl.BLEND); gl.depthMask(true);
-    gl.uniform1i(shadeLoc,0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells*cells);
+  gl.bindVertexArray(vao);
+  const faces = new Uint8Array([
+    0,1,5, 5,1,6, 1,2,6, 6,2,7, 2,3,7, 7,3,8, 3,4,8, 8,4,9, 4,0,9, 9,0,5,
+    5,6,9, 9,6,8, 6,7,8,
+  ]);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces,gl.STATIC_DRAW);
+
+  function objects(stone) {
+    const {program,loc} = detailProgram(DETAIL_VERT(stone),stone ? STONE_FRAG : TREE_FRAG);
+    gl.uniform1i(loc('uHabitat'),11);
+    gl.uniform2fv(loc('uTexSize'),shade.size);
+    gl.uniform2f(loc('uGrid'),GX,GY);
+    gl.uniform1f(loc('uSnowLine'),FJELL.snowline);
+    const U = {};
+    for (const name of ['VP','Eye','Step','Cells','TreeRange','Sun','Light','SunMask','Wide','Satellite','Season','Simple','ShadowPass'])
+      U[name] = loc('u'+name);
+    return (vp,eye,wide) => {
+      gl.useProgram(program);
+      const cells = stone ? (small || light ? 124 : 196) : treeCells();
+      gl.uniform1i(U.Cells,cells);
+      gl.uniform1f(U.TreeRange,treeRange());
+      gl.uniform1f(U.Step,rough ? 2 : 1);
+      gl.uniform1i(U.Simple,light);
+      gl.uniform3fv(U.Sun,SUN);
+      gl.uniform2fv(U.Light,lightTint);
+      gl.uniform1i(U.SunMask,wide ? 9 : 0);
+      gl.uniform1i(U.Wide,wide);
+      gl.uniformMatrix4fv(U.VP,false,vp);
+      gl.uniform3fv(U.Eye,eye);
+      gl.uniform1i(U.Season,season);
+      gl.uniform1i(U.Satellite,season ? 4+season : 0);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      gl.uniform1i(U.ShadowPass,1);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells*cells);
+      gl.disable(gl.BLEND); gl.depthMask(true);
+      gl.uniform1i(U.ShadowPass,0);
+      if (stone) {
+        gl.drawElementsInstanced(gl.TRIANGLES,faces.length,gl.UNSIGNED_BYTE,0,cells*cells);
+      } else {
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells*cells);
+      }
+    };
+  }
+  const trees = objects(false), stones = objects(true);
+  return (vp,eye,wide) => {
+    gl.bindVertexArray(vao);
+    stones(vp,eye,wide);
+    trees(vp,eye,wide);
   };
 }
-let drawForest;
+let drawScenery;
 
 // Tettere terrengnett på store skjermer, begrens minnebruk på mobil.
 const small = Math.min(window.innerWidth, window.innerHeight) < 500;
@@ -1187,8 +1467,14 @@ function draw() {
       loadRegion(season);
       createDetailTexture();
       drawSky = createSky();
-      try { drawForest = createForest(); }
-      catch (err) { console.warn('Skogen kunne ikke tegnes:', err); }
+      try {
+        createCover();
+        drawScenery = createScenery();
+      }
+      catch (err) { console.warn('Trær og steinblokker kunne ikke tegnes:',err); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+      gl.viewport(0,0,wpx,hpx);
+      gl.enable(gl.DEPTH_TEST);
     }
     const { p, f, u, r } = gs;
     const fov = (aspect < 1 ? 82 : 62) * Math.PI / 180;
@@ -1230,6 +1516,7 @@ function draw() {
     gl.uniform1i(U.uHasRegion, regional);
     gl.uniform1i(U.uRegion, regional ? 6 + season : 0);
     gl.uniform1i(U.uSeason, season);
+    gl.uniform1f(U.uTreeRange,drawScenery ? treeRange() : 0);
     gl.uniform1i(U.uSatellite, season ? 4 + season : 0);
     gl.uniform1f(U.uHaze, flying ? 1 : 0);
     gl.uniform1i(U.uExtended, extended ? 1 : 0);
@@ -1264,7 +1551,7 @@ function draw() {
   if (extended) gl.disable(gl.BLEND);
   if (flying) {
     drawSky(vp, eye);
-    if (drawForest) drawForest(vp, eye);
+    if (drawScenery) drawScenery(vp, eye, wide);
   }
   if (gs) {
     gl.useProgram(glider.prog); gl.bindVertexArray(glider.vao);
